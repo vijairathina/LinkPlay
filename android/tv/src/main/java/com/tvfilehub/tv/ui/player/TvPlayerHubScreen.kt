@@ -74,10 +74,10 @@ fun TvPlayerHubScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Subtabs: Available Movies vs Active Downloads
+        // Subtabs: Available Videos vs Active Downloads
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             TvSubtabPill(
-                label = "✅ Available Movies (${availableMovies.size})",
+                label = "✅ Available Videos (${availableMovies.size})",
                 isSelected = selectedSubtab == 0,
                 onClick = { selectedSubtab = 0 }
             )
@@ -95,8 +95,8 @@ fun TvPlayerHubScreen(
             if (availableMovies.isEmpty()) {
                 TvEmptyState(
                     icon = Icons.Default.Movie,
-                    title = "No Completed Movies",
-                    subtitle = "Movies completed on the Server will automatically appear here."
+                    title = "No Completed Videos",
+                    subtitle = "Videos completed on the Server will automatically appear here."
                 )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {

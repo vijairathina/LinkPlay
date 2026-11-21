@@ -25,6 +25,8 @@ data class DownloadItem(
     @Json(name = "is_paused") val isPaused: Boolean = false,
     @Json(name = "is_downloading") val isDownloading: Boolean = false,
     @Json(name = "stream_url") val streamUrl: String? = null,
+    @Json(name = "mtime") val mtime: Long? = 0L,
+    @Json(name = "timestamp") val timestamp: Long? = 0L,
     @Json(name = "total_episodes") val totalEpisodes: Int = 0,
     @Json(name = "episodes") val episodes: List<TorrentEpisode> = emptyList(),
     val storageSource: StorageSource = StorageSource.SERVER,

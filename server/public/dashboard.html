@@ -1426,8 +1426,8 @@
             <div class="nav-brand">
                 <span class="brand-icon">⚡</span>
                 <div class="brand-text">
-                    <h1>LinkPlay Cinema</h1>
-                    <span>Movie OTT Streaming &amp; Library</span>
+                    <h1>LinkPlay Video Hub</h1>
+                    <span>Video Streaming &amp; Library</span>
                 </div>
             </div>
             <div class="nav-links">
@@ -1436,7 +1436,7 @@
                     <span id="nav-target-text">Target: Server Storage</span>
                 </div>
                 <a href="/sender" class="nav-btn">📤 Sender</a>
-                <a href="/downloads" class="nav-btn active">🎬 OTT Movies</a>
+                <a href="/downloads" class="nav-btn active">🎬 Videos</a>
             </div>
         </nav>
 
@@ -1450,11 +1450,11 @@
                     <span class="ott-badge ott-badge-langs" id="hero-badge-langs">Multi-Audio</span>
                     <span class="ott-badge ott-badge-codec" id="hero-badge-codec">AVC</span>
                 </div>
-                <h2 class="ott-hero-title" id="ott-hero-title">Featured Movie Title</h2>
+                <h2 class="ott-hero-title" id="ott-hero-title">Featured Video</h2>
                 <div class="ott-hero-meta" id="ott-hero-meta">
                     <span id="hero-meta-size">0 GB</span> • 
                     <span id="hero-meta-duration">Full Length</span> • 
-                    <span style="color: #34d399;">✓ Server Completed</span>
+                    <span style="color: #34d399;">✓ Server Ready</span>
                 </div>
                 <div class="ott-hero-actions">
                     <button class="btn-ott-hero-play" id="btn-ott-hero-play">
@@ -1488,12 +1488,13 @@
         <div class="ott-toolbar">
             <div class="ott-search-box">
                 <span>🔍</span>
-                <input type="text" id="ott-search-input" placeholder="Search movies, languages (e.g. Tamil, Hindi), 4K..." oninput="onSearchInput()">
+                <input type="text" id="ott-search-input" placeholder="Search videos, languages (e.g. Tamil, Hindi), 4K..." oninput="onSearchInput()">
             </div>
             <div class="ott-filters-group">
-                <button type="button" class="ott-filter-pill active" id="filter-pill-all" onclick="setDashboardCategory('all')">All Movies</button>
+                <button type="button" class="ott-filter-pill active" id="filter-pill-all" onclick="setDashboardCategory('all')">All Videos</button>
                 <button type="button" class="ott-filter-pill" id="filter-pill-recent" onclick="setDashboardSort('recent')">🕒 Recent</button>
                 <button type="button" class="ott-filter-pill" id="filter-pill-az" onclick="setDashboardSort('az')">🔤 A-Z</button>
+                <button type="button" class="ott-filter-pill" id="filter-pill-queue" onclick="setDashboardCategory('queue')">⏸ Paused / Queue</button>
                 <button type="button" class="ott-filter-pill" id="filter-pill-multi" onclick="setDashboardCategory('multiaudio')">🌐 Multi-Audio</button>
                 <button type="button" class="ott-filter-pill" id="filter-pill-series" onclick="setDashboardCategory('series')">📺 Series</button>
             </div>
@@ -1701,8 +1702,9 @@
 
         function openVideoModal(urlOrName, title, playlist, index, initialAudioIndex) {
             let movieObj = null;
-            if (lastDashboardData && Array.isArray(lastDashboardData.available_movies)) {
-                movieObj = lastDashboardData.available_movies.find(m => 
+            const mediaList = (lastDashboardData && (lastDashboardData.available_videos || lastDashboardData.available_movies)) || [];
+            if (mediaList.length > 0) {
+                movieObj = mediaList.find(m => 
                     m.name === urlOrName || 
                     m.clean_title === title || 
                     (m.stream_url && m.stream_url === urlOrName) || 
@@ -1773,8 +1775,9 @@
                 currentModalIndex = (typeof index === 'number') ? index : playlist.findIndex(p => p.url === urlOrName || p.name === urlOrName);
                 if (currentModalIndex === -1) currentModalIndex = 0;
             } else {
-                if (lastDashboardData && Array.isArray(lastDashboardData.available_movies)) {
-                    currentModalPlaylist = lastDashboardData.available_movies.map(m => ({
+                const mediaList = (lastDashboardData && (lastDashboardData.available_videos || lastDashboardData.available_movies)) || [];
+                if (mediaList.length > 0) {
+                    currentModalPlaylist = mediaList.map(m => ({
                         url: m.stream_url || `/files/${encodeURIComponent(m.name)}`,
                         name: m.name,
                         title: m.clean_title || m.name
@@ -1949,12 +1952,12 @@
 
         function renderDashboard(data) {
             if (!data) return;
-            const available = data.available_movies || [];
-            const downloading = data.currently_downloading || [];
+            const available = data.available_videos || data.available_movies || [];
+            const downloading = data.currently_downloading_videos || data.currently_downloading || [];
 
             // Update Counts
             const availCount = document.getElementById('stat-avail-count');
-            if (availCount) availCount.textContent = `${available.length} movies`;
+            if (availCount) availCount.textContent = `${available.length} videos`;
             const dlCountPill = document.getElementById('dl-count-pill');
             if (dlCountPill) dlCountPill.textContent = downloading.length;
 
@@ -2087,13 +2090,13 @@
             dashboardSortOrder = order;
             localStorage.setItem('linkplay_sort_order', order);
             updateFilterPillsUI();
-            if (lastDashboardData) renderAvailableList(lastDashboardData.available_movies || []);
+            if (lastDashboardData) renderAvailableList(lastDashboardData.available_videos || lastDashboardData.available_movies || []);
         }
 
         function setDashboardCategory(cat) {
             dashboardCategory = cat;
             updateFilterPillsUI();
-            if (lastDashboardData) renderAvailableList(lastDashboardData.available_movies || []);
+            if (lastDashboardData) renderAvailableList(lastDashboardData.available_videos || lastDashboardData.available_movies || []);
         }
 
         function setDashboardViewMode(mode) {
@@ -2103,25 +2106,27 @@
             const btnList = document.getElementById('btn-view-list');
             if (btnPoster) btnPoster.classList.toggle('active', mode === 'poster');
             if (btnList) btnList.classList.toggle('active', mode === 'list');
-            if (lastDashboardData) renderAvailableList(lastDashboardData.available_movies || []);
+            if (lastDashboardData) renderAvailableList(lastDashboardData.available_videos || lastDashboardData.available_movies || []);
         }
 
         function onSearchInput() {
             const input = document.getElementById('ott-search-input');
             searchQuery = (input ? input.value : '').trim().toLowerCase();
-            if (lastDashboardData) renderAvailableList(lastDashboardData.available_movies || []);
+            if (lastDashboardData) renderAvailableList(lastDashboardData.available_videos || lastDashboardData.available_movies || []);
         }
 
         function updateFilterPillsUI() {
             const pillAll = document.getElementById('filter-pill-all');
             const pillRecent = document.getElementById('filter-pill-recent');
             const pillAz = document.getElementById('filter-pill-az');
+            const pillQueue = document.getElementById('filter-pill-queue');
             const pillMulti = document.getElementById('filter-pill-multi');
             const pillSeries = document.getElementById('filter-pill-series');
 
             if (pillAll) pillAll.classList.toggle('active', dashboardCategory === 'all' && dashboardSortOrder === 'recent');
             if (pillRecent) pillRecent.classList.toggle('active', dashboardSortOrder === 'recent' && dashboardCategory === 'all');
             if (pillAz) pillAz.classList.toggle('active', dashboardSortOrder === 'az');
+            if (pillQueue) pillQueue.classList.toggle('active', dashboardCategory === 'queue');
             if (pillMulti) pillMulti.classList.toggle('active', dashboardCategory === 'multiaudio');
             if (pillSeries) pillSeries.classList.toggle('active', dashboardCategory === 'series');
         }
@@ -2134,8 +2139,8 @@
                 container.innerHTML = `
                     <div class="empty-placeholder">
                         <div class="empty-icon">🎬</div>
-                        <div class="empty-title">No Completed Movies on Server</div>
-                        <div class="empty-desc">Completed downloads will appear here ready for direct streaming on Samsung TV, Mac Safari, and mobile.</div>
+                        <div class="empty-title">No Videos on Server</div>
+                        <div class="empty-desc">Videos ready to stream or in download queue will appear here for instant streaming on Samsung TV, Mac Safari, and mobile.</div>
                     </div>
                 `;
                 return;
@@ -2157,6 +2162,8 @@
                 filtered = filtered.filter(m => Array.isArray(m.audio_tracks) && m.audio_tracks.length > 1);
             } else if (dashboardCategory === 'series') {
                 filtered = filtered.filter(m => (m.total_episodes && m.total_episodes > 1) || m.name.includes('S0') || m.name.includes('EP'));
+            } else if (dashboardCategory === 'queue') {
+                filtered = filtered.filter(m => m.is_downloading || m.is_paused || (m.progress < 100 && !m.completed));
             }
 
             // Sorting
@@ -2182,7 +2189,7 @@
                 container.innerHTML = `
                     <div class="empty-placeholder">
                         <div class="empty-icon">🔍</div>
-                        <div class="empty-title">No matching movies found</div>
+                        <div class="empty-title">No matching videos found</div>
                         <div class="empty-desc">Try searching for a different title, audio language, or clear filters.</div>
                     </div>
                 `;
@@ -2198,14 +2205,60 @@
                     const tracks = m.audio_tracks || [];
                     const langChips = tracks.slice(0, 3).map(t => `<span class="lang-chip">${escapeHtml((t.code || t.name).substring(0, 3).toUpperCase())}</span>`).join('');
                     const hasMoreLangs = tracks.length > 3 ? `<span class="lang-chip">+${tracks.length - 3}</span>` : '';
+                    const isDownloading = Boolean(m.is_downloading);
+                    const isPaused = Boolean(m.is_paused);
+                    const prog = Math.min(100, Math.max(0, m.progress || 0));
+
+                    let cornerBadge = `<span class="ott-corner-badge">${is4k ? '4K' : '1080p'}</span>`;
+                    let actionButtons = `
+                        <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">
+                            <span>▶</span> <span>Play</span>
+                        </button>
+                        ${(m.total_episodes && m.total_episodes > 1) ? `
+                            <button class="btn-card-action" style="background:rgba(168,85,247,0.18); color:#c084fc; border:1px solid rgba(168,85,247,0.35);" onclick="openEpisodesModal('${escapeHtml(m.name)}')">
+                                <span>📑</span> <span>Eps</span>
+                            </button>
+                        ` : ''}
+                        <button class="btn-card-action btn-card-del" onclick="deleteVideo('${escapeHtml(m.name)}')">
+                            <span>🗑️</span>
+                        </button>
+                    `;
+
+                    if (isPaused) {
+                        cornerBadge = `<span class="ott-corner-badge" style="background:#f59e0b; color:#000; font-weight:800;">⏸ Paused ${prog}%</span>`;
+                        actionButtons = `
+                            <button class="btn-card-action" style="background:rgba(245,158,11,0.25); color:#fbbf24; border:1px solid rgba(245,158,11,0.5);" onclick="resumeTorrent('${escapeHtml(m.name)}')">
+                                <span>▶</span> <span>Resume</span>
+                            </button>
+                            <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.stream_url || m.name)}', '${escapeHtml(titleStr)}')">
+                                <span>▶️</span> <span>Stream</span>
+                            </button>
+                            <button class="btn-card-action btn-card-del" onclick="cancelDownload('${escapeHtml(m.name)}')">
+                                <span>✕</span>
+                            </button>
+                        `;
+                    } else if (isDownloading) {
+                        cornerBadge = `<span class="ott-corner-badge" style="background:#00f2fe; color:#000; font-weight:800;">⏳ ${prog}%</span>`;
+                        actionButtons = `
+                            <button class="btn-card-action" style="background:rgba(245,158,11,0.2); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);" onclick="pauseTorrent('${escapeHtml(m.name)}')">
+                                <span>⏸</span> <span>Pause</span>
+                            </button>
+                            <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.stream_url || m.name)}', '${escapeHtml(titleStr)}')">
+                                <span>▶️</span> <span>Stream</span>
+                            </button>
+                            <button class="btn-card-action btn-card-del" onclick="cancelDownload('${escapeHtml(m.name)}')">
+                                <span>✕</span>
+                            </button>
+                        `;
+                    }
 
                     html += `
                         <div class="ott-poster-card">
                             <div class="ott-poster-media">
-                                <span class="ott-corner-badge">${is4k ? '4K' : '1080p'}</span>
+                                ${cornerBadge}
                                 <div class="ott-corner-langs">${langChips}${hasMoreLangs}</div>
                                 <div class="ott-poster-overlay">
-                                    <button class="ott-btn-circle-play" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">▶</button>
+                                    <button class="ott-btn-circle-play" onclick="openVideoModal('${escapeHtml(m.stream_url || m.name)}', '${escapeHtml(titleStr)}')">▶</button>
                                 </div>
                             </div>
                             <div class="ott-poster-details">
@@ -2215,17 +2268,7 @@
                                     <span>${m.duration_formatted || ''}</span>
                                 </div>
                                 <div class="ott-poster-actions">
-                                    <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">
-                                        <span>▶</span> <span>Play</span>
-                                    </button>
-                                    ${(m.total_episodes && m.total_episodes > 1) ? `
-                                        <button class="btn-card-action" style="background:rgba(168,85,247,0.18); color:#c084fc; border:1px solid rgba(168,85,247,0.35);" onclick="openEpisodesModal('${escapeHtml(m.name)}')">
-                                            <span>📑</span> <span>Eps</span>
-                                        </button>
-                                    ` : ''}
-                                    <button class="btn-card-action btn-card-del" onclick="deleteMovie('${escapeHtml(m.name)}')">
-                                        <span>🗑️</span>
-                                    </button>
+                                    ${actionButtons}
                                 </div>
                             </div>
                         </div>
@@ -2238,6 +2281,48 @@
                 let html = '';
                 filtered.forEach(m => {
                     const titleStr = m.clean_title || m.name;
+                    const isDownloading = Boolean(m.is_downloading);
+                    const isPaused = Boolean(m.is_paused);
+                    const prog = Math.min(100, Math.max(0, m.progress || 0));
+
+                    let badgeHtml = `<span class="badge-done">✓ Ready to Stream</span>`;
+                    let actionsHtml = `
+                        <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">
+                            <span>▶</span> <span>Play</span>
+                        </button>
+                        <button class="btn-card-action btn-card-del" onclick="deleteVideo('${escapeHtml(m.name)}')">
+                            <span>🗑️</span>
+                        </button>
+                    `;
+
+                    if (isPaused) {
+                        badgeHtml = `<span class="badge-done" style="background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.4); color:#fbbf24;">⏸ Paused (${prog}%)</span>`;
+                        actionsHtml = `
+                            <button class="btn-card-action" style="background:rgba(245,158,11,0.25); color:#fbbf24; border:1px solid rgba(245,158,11,0.5);" onclick="resumeTorrent('${escapeHtml(m.name)}')">
+                                <span>▶</span> <span>Resume</span>
+                            </button>
+                            <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.stream_url || m.name)}', '${escapeHtml(titleStr)}')">
+                                <span>▶️</span> <span>Stream</span>
+                            </button>
+                            <button class="btn-card-action btn-card-del" onclick="cancelDownload('${escapeHtml(m.name)}')">
+                                <span>✕</span>
+                            </button>
+                        `;
+                    } else if (isDownloading) {
+                        badgeHtml = `<span class="badge-done" style="background:rgba(0,242,254,0.15); border-color:rgba(0,242,254,0.35); color:#00f2fe;">⏳ Downloading (${prog}%)</span>`;
+                        actionsHtml = `
+                            <button class="btn-card-action" style="background:rgba(245,158,11,0.2); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);" onclick="pauseTorrent('${escapeHtml(m.name)}')">
+                                <span>⏸</span> <span>Pause</span>
+                            </button>
+                            <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.stream_url || m.name)}', '${escapeHtml(titleStr)}')">
+                                <span>▶️</span> <span>Stream</span>
+                            </button>
+                            <button class="btn-card-action btn-card-del" onclick="cancelDownload('${escapeHtml(m.name)}')">
+                                <span>✕</span>
+                            </button>
+                        `;
+                    }
+
                     html += `
                         <div class="movie-card">
                             <div class="movie-info">
@@ -2245,7 +2330,7 @@
                                 <div class="movie-text">
                                     <div class="movie-title">${escapeHtml(titleStr)}</div>
                                     <div class="movie-meta">
-                                        <span class="badge-done">✓ Ready to Stream</span>
+                                        ${badgeHtml}
                                         <span class="badge-seeding-stopped">Server Storage</span>
                                         <span>${m.size_formatted || ''}</span>
                                         <span>${m.duration_formatted || ''}</span>
@@ -2253,12 +2338,7 @@
                                 </div>
                             </div>
                             <div class="movie-actions">
-                                <button class="btn-card-action btn-card-play" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">
-                                    <span>▶</span> <span>Play</span>
-                                </button>
-                                <button class="btn-card-action btn-card-del" onclick="deleteMovie('${escapeHtml(m.name)}')">
-                                    <span>🗑️</span>
-                                </button>
+                                ${actionsHtml}
                             </div>
                         </div>
                     `;
@@ -2290,23 +2370,39 @@
                 const prog = Math.min(100, Math.max(0, item.progress || 0));
                 const titleStr = item.clean_title || item.name;
                 const isStream = Boolean(item.is_active_stream);
+                const isPaused = Boolean(item.is_paused);
+
+                const badgeHtml = isPaused 
+                    ? `<span class="badge-priority" style="background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.5); color: #fbbf24;">⏸ Paused (${prog}%)</span>` 
+                    : (isStream 
+                        ? `<span class="badge-priority">⚡ Highest Priority (Streaming)</span>` 
+                        : `<span class="count-pill" style="background: rgba(0, 242, 254, 0.15); color: #00f2fe; border: 1px solid rgba(0, 242, 254, 0.3);">⏳ Downloading (${prog}%)</span>`);
 
                 html += `
                     <div class="dl-card">
                         <div class="dl-card-top">
                             <div class="dl-card-title">${escapeHtml(titleStr)}</div>
                             <div class="dl-card-badges">
-                                ${isStream ? `<span class="badge-priority">⚡ Highest Priority (Streaming)</span>` : `<span class="count-pill">Queued</span>`}
+                                ${badgeHtml}
                             </div>
                         </div>
                         <div class="progress-bar-wrap">
-                            <div class="progress-bar-fill" style="width: ${prog}%;"></div>
+                            <div class="progress-bar-fill" style="width: ${prog}%; ${isPaused ? 'background: linear-gradient(135deg, #f59e0b, #d97706);' : ''}"></div>
                         </div>
                         <div class="dl-card-meta">
                             <span>⚡ ${item.speed || '0 B/s'} • ${item.downloaded || '0 B'} of ${item.total || ''} (${prog}%)</span>
                             <span>⏳ ETA: ${item.time_remaining || 'Calculating...'}</span>
                         </div>
                         <div class="dl-card-actions">
+                            ${isPaused ? `
+                                <button class="btn-action pause-btn" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #34d399;" onclick="resumeTorrent('${escapeHtml(item.name)}')">
+                                    <span>▶ Resume</span>
+                                </button>
+                            ` : `
+                                <button class="btn-action pause-btn" onclick="pauseTorrent('${escapeHtml(item.name)}')">
+                                    <span>⏸ Pause</span>
+                                </button>
+                            `}
                             <button class="btn-action stream-btn" onclick="openVideoModal('${escapeHtml(item.stream_url || '')}', '${escapeHtml(titleStr)}')">
                                 <span>▶️ Stream Now</span>
                             </button>
@@ -2319,6 +2415,37 @@
             });
             container.innerHTML = html;
         }
+
+        function pauseTorrent(name) {
+            fetch(`/api/pause_torrent?file=${encodeURIComponent(name)}`)
+                .then(r => r.json())
+                .then(res => {
+                    showToast(`Paused "${name}"`);
+                    fetchDashboard();
+                })
+                .catch(() => showToast('Failed to pause download'));
+        }
+
+        function resumeTorrent(name) {
+            fetch(`/api/resume_torrent?file=${encodeURIComponent(name)}`)
+                .then(r => r.json())
+                .then(res => {
+                    showToast(`Resumed "${name}"`);
+                    fetchDashboard();
+                })
+                .catch(() => showToast('Failed to resume download'));
+        }
+
+        function deleteVideo(name) {
+            if (!confirm(`Delete "${name}" from Server?`)) return;
+            fetch(`/delete_file?file=${encodeURIComponent(name)}`)
+                .then(() => {
+                    showToast('Deleted from Server');
+                    fetchDashboard();
+                })
+                .catch(() => showToast('Delete failed'));
+        }
+        const deleteMovie = deleteVideo;
 
         // ========================================================
         // TORRENT ACTIONS (MAGNET, UPLOAD, DELETE)
@@ -2387,15 +2514,6 @@
             });
         }
 
-        function deleteMovie(name) {
-            if (!confirm(`Delete "${name}" from Server?`)) return;
-            fetch(`/delete_file?file=${encodeURIComponent(name)}`)
-                .then(() => {
-                    showToast('Deleted from Server');
-                    fetchDashboard();
-                })
-                .catch(() => showToast('Delete failed'));
-        }
 
         function cancelDownload(name) {
             if (!confirm(`Cancel download for "${name}"?`)) return;

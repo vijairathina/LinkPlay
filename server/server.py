@@ -343,7 +343,13 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
             for root, _, disk_files in os.walk(DOWNLOADS_DIR):
                 if exp_name in disk_files:
                     fp = os.path.join(root, exp_name)
-                    if os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, exp_name + '.done')):
+                    has_m = os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, exp_name + '.done'))
+                    is_sz = (os.path.getsize(fp) >= exp_size) if os.path.exists(fp) else False
+                    if has_m or is_sz:
+                        if not has_m and is_sz:
+                            try:
+                                with open(fp + '.done', 'w') as df: df.write('1')
+                            except Exception: pass
                         return True
         return False
 
@@ -365,8 +371,21 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
             break
 
         has_marker = os.path.exists(found_fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, v_name + '.done'))
-        if has_marker:
+        is_size_match = False
+        try:
+            cur_sz = os.path.getsize(found_fp)
+            exp_sz = vf.get('length', 0)
+            if exp_sz > 0 and cur_sz >= exp_sz:
+                is_size_match = True
+        except Exception:
+            pass
+
+        if has_marker or is_size_match:
             found_count += 1
+            if not has_marker and is_size_match:
+                try:
+                    with open(found_fp + '.done', 'w') as df: df.write('1')
+                except Exception: pass
         else:
             all_done = False
             break
@@ -466,10 +485,11 @@ def delete_media_and_artifacts(filename_or_query):
 
     deleted_paths = []
 
+    removed_from_q = False
     # 1. Stop any active streaming or background download
     try:
         if 'TORRENT_MANAGER' in globals() and TORRENT_MANAGER:
-            TORRENT_MANAGER.remove_from_queue(fname)
+            removed_from_q = TORRENT_MANAGER.remove_from_queue(fname)
     except Exception as e:
         print(f"[Delete] Warning removing from queue: {e}")
 
@@ -641,7 +661,7 @@ def delete_media_and_artifacts(filename_or_query):
                                 deleted_paths.append(up_p)
                             except Exception: pass
 
-    return len(deleted_paths) > 0, deleted_paths
+    return (len(deleted_paths) > 0 or bool(removed_from_q)), deleted_paths
 
 LANG_NAME_MAP = {
     'tam': 'Tamil', 'ta': 'Tamil',
@@ -1344,13 +1364,21 @@ class TorrentStreamManager:
                                             print(f"[Queue] Background download 100% verified completed on disk: {self.active_bg_title}")
                                         else:
                                             # Process exited or crashed without completing
-                                            item["completed"] = False
-                                            item["speed"] = "0 B/s"
-                                            item["upload_speed"] = "0 B/s (Seeding Stopped)"
-                                            item["priority"] = "QUEUED"
-                                            item["retry_count"] = item.get("retry_count", 0) + 1
-                                            item["status"] = f"Queued (Retry #{item['retry_count']})"
-                                            print(f"[Queue] Process exited without completion (retries: {item['retry_count']}). Keeping queued: {self.active_bg_title}")
+                                            if not item.get("is_paused", False):
+                                                item["completed"] = False
+                                                item["speed"] = "0 B/s"
+                                                item["upload_speed"] = "0 B/s (Seeding Stopped)"
+                                                item["priority"] = "QUEUED"
+                                                item["retry_count"] = item.get("retry_count", 0) + 1
+                                                item["status"] = f"Queued (Retry #{item['retry_count']})"
+                                                print(f"[Queue] Process exited without completion (retries: {item['retry_count']}). Keeping queued: {self.active_bg_title}")
+                                            else:
+                                                # Item was paused by user! Retain paused state!
+                                                item["completed"] = False
+                                                item["speed"] = "0 B/s (Paused)"
+                                                item["upload_speed"] = "0 B/s (Paused)"
+                                                item["status"] = "Paused"
+                                                print(f"[Queue] Process terminated because download was paused: {self.active_bg_title}")
                             self.active_bg_proc = None
                             self.active_bg_title = None
 
@@ -1635,7 +1663,10 @@ class TorrentStreamManager:
             clean_q = query.strip().lower()
             target_item = None
             for item in self.queue:
-                if clean_q in item["filename"].lower() or clean_q in item["clean_title"].lower():
+                fn = item.get("filename", "").lower()
+                ct = item.get("clean_title", "").lower()
+                tp = item.get("torrent_path", "").lower()
+                if clean_q in fn or fn in clean_q or clean_q in ct or ct in clean_q or clean_q in tp or tp in clean_q:
                     target_item = item
                     break
 
@@ -1665,7 +1696,10 @@ class TorrentStreamManager:
             clean_q = query.strip().lower()
             target_item = None
             for item in self.queue:
-                if clean_q in item["filename"].lower() or clean_q in item["clean_title"].lower():
+                fn = item.get("filename", "").lower()
+                ct = item.get("clean_title", "").lower()
+                tp = item.get("torrent_path", "").lower()
+                if clean_q in fn or fn in clean_q or clean_q in ct or ct in clean_q or clean_q in tp or tp in clean_q:
                     target_item = item
                     break
 
@@ -1674,6 +1708,7 @@ class TorrentStreamManager:
                 target_item["is_paused"] = False
                 target_item["status"] = "Queued in Background"
                 target_item["speed"] = "0 B/s (Waiting)"
+                target_item["retry_count"] = 0
                 target_item["last_progress_time"] = time.time()
                 return True
             return False
@@ -1713,8 +1748,10 @@ class TorrentStreamManager:
                         clean_q in tp or tp in clean_q or
                         stem_q in tp or tp in stem_q)
 
+            init_q_len = len(self.queue)
             self.queue = [item for item in self.queue if not matches_item(item)]
             self.bg_downloads = {k: v for k, v in self.bg_downloads.items() if not matches_item({"filename": k, "clean_title": k, "torrent_path": k})}
+            return len(self.queue) < init_q_len
 
     def stop(self):
         """Stops active stream and ports, allowing idle mode to resume in background."""
@@ -1949,6 +1986,36 @@ class TorrentStreamManager:
                     item["upload_speed"] = "0 B/s (Seeding Stopped)"
                     item["status"] = "Completed (Seeding Stopped)"
                     item["priority"] = "Completed"
+                    # Ensure it is added to available_movies if not already seen
+                    v_fp = find_downloaded_video(item.get("filename")) or find_downloaded_video(item.get("torrent_path"))
+                    if v_fp and os.path.exists(v_fp):
+                        v_base = os.path.basename(v_fp)
+                        if v_base not in seen_names:
+                            seen_names.add(v_base)
+                            fsize = os.path.getsize(v_fp)
+                            fmtime = int(os.path.getmtime(v_fp))
+                            details = get_media_details(v_fp)
+                            available_movies.append({
+                                "id": "avail-" + hashlib.md5(v_base.encode()).hexdigest()[:8],
+                                "name": v_base,
+                                "clean_title": clean_media_title(v_base),
+                                "size": fsize,
+                                "size_formatted": format_bytes(fsize),
+                                "mtime": fmtime,
+                                "timestamp": fmtime,
+                                "duration": details.get("duration", 0),
+                                "duration_formatted": details.get("duration_formatted", ""),
+                                "video_codec": details.get("video_codec", "h264"),
+                                "audio_tracks": details.get("audio_tracks", []),
+                                "status": "Completed (Seeding Stopped)",
+                                "progress": 100,
+                                "speed": "0 B/s",
+                                "seeding": "Stopped (0 B/s)",
+                                "completed": True,
+                                "total_episodes": 0,
+                                "episodes": [],
+                                "stream_url": f"http://{effective_host}/files/{urllib.parse.quote(v_base)}"
+                            })
                     continue
 
                 is_paused = item.get("is_paused", False)
@@ -1976,6 +2043,39 @@ class TorrentStreamManager:
                     if disk_prog >= 100:
                         item["completed"] = True
                         item["progress"] = 100
+                        t_stem = re.sub(r'\.torrent$', '', item["filename"], flags=re.I).strip()
+                        try:
+                            with open(os.path.join(DOWNLOADS_DIR, t_stem + '.done'), 'w') as df: df.write('1')
+                        except Exception: pass
+                        v_fp = find_downloaded_video(item.get("filename")) or find_downloaded_video(item.get("torrent_path"))
+                        if v_fp and os.path.exists(v_fp):
+                            v_base = os.path.basename(v_fp)
+                            if v_base not in seen_names:
+                                seen_names.add(v_base)
+                                fsize = os.path.getsize(v_fp)
+                                fmtime = int(os.path.getmtime(v_fp))
+                                details = get_media_details(v_fp)
+                                available_movies.append({
+                                    "id": "avail-" + hashlib.md5(v_base.encode()).hexdigest()[:8],
+                                    "name": v_base,
+                                    "clean_title": clean_media_title(v_base),
+                                    "size": fsize,
+                                    "size_formatted": format_bytes(fsize),
+                                    "mtime": fmtime,
+                                    "timestamp": fmtime,
+                                    "duration": details.get("duration", 0),
+                                    "duration_formatted": details.get("duration_formatted", ""),
+                                    "video_codec": details.get("video_codec", "h264"),
+                                    "audio_tracks": details.get("audio_tracks", []),
+                                    "status": "Completed (Seeding Stopped)",
+                                    "progress": 100,
+                                    "speed": "0 B/s",
+                                    "seeding": "Stopped (0 B/s)",
+                                    "completed": True,
+                                    "total_episodes": 0,
+                                    "episodes": [],
+                                    "stream_url": f"http://{effective_host}/files/{urllib.parse.quote(v_base)}"
+                                })
                         continue
                     if disk_prog > 0:
                         progress_val = disk_prog
@@ -2013,7 +2113,45 @@ class TorrentStreamManager:
                 0 if x.get("is_active_stream") else (2 if x.get("priority") == "Low" else 1)
             ))
 
-            available_movies.sort(key=lambda m: m["clean_title"].lower())
+            # Include in-progress, downloading, and paused video items in available_movies
+            # so they appear directly in the video library with their current progress and pause/resume state
+            for dl in currently_downloading:
+                dl_name = dl.get("name", "")
+                if dl_name and dl_name not in seen_names:
+                    seen_names.add(dl_name)
+                    dl_mtime = int(time.time())
+                    t_cand = find_torrent_file(dl_name)
+                    if t_cand and os.path.exists(t_cand):
+                        try: dl_mtime = int(os.path.getmtime(t_cand))
+                        except Exception: pass
+
+                    is_p = bool(dl.get("is_paused", False))
+                    p_val = dl.get("progress", 0)
+                    available_movies.append({
+                        "id": dl.get("id", "dl-" + hashlib.md5(dl_name.encode()).hexdigest()[:8]),
+                        "name": dl_name,
+                        "clean_title": dl.get("clean_title", clean_media_title(dl_name)),
+                        "size": dl.get("size", 0),
+                        "size_formatted": dl.get("total") or dl.get("downloaded") or "0 B",
+                        "mtime": dl_mtime,
+                        "timestamp": dl_mtime,
+                        "duration": 0,
+                        "duration_formatted": f"Paused ({p_val}%)" if is_p else f"{p_val}% Downloaded",
+                        "video_codec": "h264",
+                        "audio_tracks": [],
+                        "status": "Paused" if is_p else ("Downloading & Streaming" if dl.get("is_active_stream") else "Downloading"),
+                        "progress": p_val,
+                        "speed": dl.get("speed", "0 B/s"),
+                        "is_paused": is_p,
+                        "is_downloading": True,
+                        "completed": False,
+                        "total_episodes": dl.get("total_episodes", 0),
+                        "episodes": dl.get("episodes", []),
+                        "stream_url": dl.get("stream_url", "")
+                    })
+
+            # Default order: Newest first (Recent by mtime/timestamp)
+            available_movies.sort(key=lambda m: m.get("mtime", m.get("timestamp", 0)), reverse=True)
 
             # System mode calculation
             is_stream_downloading = bool(self.process and self.process.poll() is None and self.stats.get("progress", 0) < 100 and not self.stats.get("completed", False))
@@ -2051,7 +2189,9 @@ class TorrentStreamManager:
                     "port": PORT
                 },
                 "available_movies": available_movies,
-                "currently_downloading": currently_downloading
+                "available_videos": available_movies,
+                "currently_downloading": currently_downloading,
+                "currently_downloading_videos": currently_downloading
             }
 
 TORRENT_MANAGER = TorrentStreamManager(host_ip=HOST_IP)
@@ -2484,6 +2624,20 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps({'status': 'resumed' if success else 'failed', 'file': target, 'is_paused': False, 'success': success}).encode('utf-8'))
             return
 
+        elif norm_path in ('/api/torrent/cancel', '/api/cancel_torrent', '/cancel_torrent'):
+            import urllib.parse
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            fnames = qs.get('file', [])
+            target = fnames[0] if fnames else ''
+            success = False
+            if target:
+                success, _ = delete_media_and_artifacts(target)
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({'status': 'cancelled' if success else 'failed', 'file': target, 'success': success}).encode('utf-8'))
+            return
+
         # 5. Live BitTorrent Streaming Engine APIs (Video Player Integration)
         elif path == '/start_torrent':
             import urllib.parse
@@ -2844,9 +2998,35 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
-        if self.path.startswith('/delete_file'):
+        if self.path.startswith('/delete_file') or self.path.startswith('/api/torrent/cancel'):
             self.do_GET()
             return
+        if self.path in ('/api/torrent/download', '/api/magnet/download'):
+            try:
+                content_len = int(self.headers.get('Content-Length', 0))
+                body = self.rfile.read(content_len).decode('utf-8')
+                data = json.loads(body) if body else {}
+                mag = data.get('magnet', '').strip()
+                if mag and mag.startswith('magnet:'):
+                    dn = extract_magnet_name(mag) or "Magnet Download"
+                    TORRENT_MANAGER.start_background_download(mag, title=dn)
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'status': 'background_started', 'filename': dn, 'downloadOnly': True, 'success': True}).encode('utf-8'))
+                    return
+                else:
+                    self.send_response(400)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'error': 'Invalid magnet link'}).encode('utf-8'))
+                    return
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'error': str(e)}).encode('utf-8'))
+                return
         if self.path == '/upload':
             try:
                 content_type = self.headers.get('Content-Type')

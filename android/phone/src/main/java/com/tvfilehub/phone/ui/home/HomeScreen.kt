@@ -271,14 +271,14 @@ fun HomeScreen(
                                         Text("Play Video", color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
 
-                                    // All Movies
+                                    // All Videos
                                     OutlinedButton(
                                         onClick = onNavigateToPlayer,
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Icon(Icons.Default.Movie, contentDescription = null, tint = PrimaryCyan, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("All Movies", color = PrimaryCyan, fontSize = 12.sp)
+                                        Text("All Videos", color = PrimaryCyan, fontSize = 12.sp)
                                     }
                                 }
                             } else {
@@ -486,7 +486,7 @@ fun HomeScreen(
                         Icon(Icons.Default.PlayCircle, contentDescription = null, tint = PrimaryCyan)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text("Player", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        Text("${uiState.availableCount} movies", fontSize = 12.sp, color = TextSecondary)
+                        Text("${uiState.availableCount} videos", fontSize = 12.sp, color = TextSecondary)
                     }
                 }
 
@@ -560,7 +560,7 @@ fun HomeScreen(
                         color = TextSecondary
                     )
                     Text(
-                        text = "Available Movies: ${uiState.availableCount}",
+                        text = "Available Videos: ${uiState.availableCount}",
                         fontSize = 13.sp,
                         color = TextSecondary
                     )

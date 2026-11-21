@@ -37,7 +37,7 @@ class DownloadSyncWorker(
             // Notify if newly completed downloads exist
             val newlyCompleted = response.availableMovies.filter { it.completed }
             if (newlyCompleted.isNotEmpty()) {
-                showNotification("Server Downloads", "${newlyCompleted.size} movies ready for streaming!")
+                showNotification("Server Downloads", "${newlyCompleted.size} videos ready for streaming!")
             }
 
             Result.success()

@@ -38,7 +38,7 @@ data class VideoPlayerUiState(
 ) {
     val sortedAvailableMovies: List<DownloadItem>
         get() = when (sortOrder) {
-            VideoSortOrder.RECENT -> availableMovies
+            VideoSortOrder.RECENT -> availableMovies.sortedByDescending { it.mtime ?: it.timestamp ?: 0L }
             VideoSortOrder.NAME_ASC -> availableMovies.sortedBy { (it.cleanTitle.ifBlank { it.name }).lowercase() }
         }
 }

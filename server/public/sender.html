@@ -1012,7 +1012,7 @@
             if (serverMedia.length === 0) {
                 container.innerHTML = `
                     <div style="text-align: center; padding: 20px 0; color: var(--text-muted); font-size: 13px;">
-                        No completed movies found on Server yet.
+                        No completed videos found on Server yet.
                     </div>
                 `;
                 return;
@@ -1063,8 +1063,8 @@
             fetch('/api/downloads')
                 .then(r => r.json())
                 .then(data => {
-                    if (data && Array.isArray(data.available_movies)) {
-                        serverMedia = data.available_movies;
+                    if (data && (Array.isArray(data.available_videos) || Array.isArray(data.available_movies))) {
+                        serverMedia = data.available_videos || data.available_movies;
                         renderServerMedia();
                     }
                 })

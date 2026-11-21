@@ -96,7 +96,7 @@ fun VideoPlayerScreen(
                     if (uiState.availableMovies.isEmpty()) {
                         EmptyStateView(
                             icon = Icons.Default.Movie,
-                            title = "No Movies Ready",
+                            title = "No Videos Ready",
                             subtitle = "Completed downloads from Server will appear here for instant streaming."
                         )
                     } else {
