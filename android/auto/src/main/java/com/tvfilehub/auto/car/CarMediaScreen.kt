@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 class CarMediaScreen(carContext: CarContext) : Screen(carContext) {
 
     private var mediaItems: List<DownloadItem> = emptyList()
+    private var isSortAz: Boolean = false
     private val scope = CoroutineScope(Dispatchers.IO)
     private var mediaController: MediaController? = null
 
@@ -68,7 +69,13 @@ class CarMediaScreen(carContext: CarContext) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val listBuilder = ItemList.Builder()
 
-        if (mediaItems.isEmpty()) {
+        val sortedItems = if (isSortAz) {
+            mediaItems.sortedBy { (it.cleanTitle.ifBlank { it.name }).lowercase() }
+        } else {
+            mediaItems
+        }
+
+        if (sortedItems.isEmpty()) {
             listBuilder.addItem(
                 Row.Builder()
                     .setTitle("No Media Found")
@@ -76,22 +83,35 @@ class CarMediaScreen(carContext: CarContext) : Screen(carContext) {
                     .build()
             )
         } else {
-            mediaItems.take(50).forEach { item ->
+            sortedItems.take(50).forEach { item ->
                 listBuilder.addItem(
                     Row.Builder()
                         .setTitle(item.cleanTitle)
                         .addText("${item.sizeFormatted} • Play Video on Car Screen")
                         .setOnClickListener {
-                            screenManager.push(CarVideoPlayerScreen(carContext, item, mediaItems))
+                            screenManager.push(CarVideoPlayerScreen(carContext, item, sortedItems))
                         }
                         .build()
                 )
             }
         }
 
+        val actionStrip = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setTitle(if (isSortAz) "Sort: A-Z" else "Sort: Recent")
+                    .setOnClickListener {
+                        isSortAz = !isSortAz
+                        invalidate()
+                    }
+                    .build()
+            )
+            .build()
+
         return ListTemplate.Builder()
             .setTitle("LinkPlay • Car Media")
             .setHeaderAction(Action.APP_ICON)
+            .setActionStrip(actionStrip)
             .setSingleList(listBuilder.build())
             .build()
     }

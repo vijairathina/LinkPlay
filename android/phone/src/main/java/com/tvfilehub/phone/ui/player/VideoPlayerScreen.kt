@@ -100,13 +100,49 @@ fun VideoPlayerScreen(
                             subtitle = "Completed downloads from Server will appear here for instant streaming."
                         )
                     } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(uiState.availableMovies, key = { it.id }) { movie ->
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Sort & Filter Bar
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${uiState.availableMovies.size} ready to stream",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = uiState.sortOrder == VideoSortOrder.RECENT,
+                                        onClick = { viewModel.setSortOrder(VideoSortOrder.RECENT) },
+                                        label = { Text("🕒 Recent", fontSize = 12.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = PrimaryCyan.copy(alpha = 0.25f),
+                                            selectedLabelColor = PrimaryCyan
+                                        )
+                                    )
+                                    FilterChip(
+                                        selected = uiState.sortOrder == VideoSortOrder.NAME_ASC,
+                                        onClick = { viewModel.setSortOrder(VideoSortOrder.NAME_ASC) },
+                                        label = { Text("🔤 A-Z", fontSize = 12.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = PrimaryCyan.copy(alpha = 0.25f),
+                                            selectedLabelColor = PrimaryCyan
+                                        )
+                                    )
+                                }
+                            }
+
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(uiState.sortedAvailableMovies, key = { it.id }) { movie ->
                                 val progress = uiState.localDownloadProgress[movie.id]
                                 AvailableMovieCard(
                                     movie = movie,
@@ -135,8 +171,9 @@ fun VideoPlayerScreen(
                         }
                     }
                 }
+            }
 
-                PlayerSubtab.DOWNLOADING -> {
+            PlayerSubtab.DOWNLOADING -> {
                     if (uiState.currentlyDownloading.isEmpty()) {
                         EmptyStateView(
                             icon = Icons.Default.Download,

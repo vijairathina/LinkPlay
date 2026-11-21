@@ -17,6 +17,8 @@ public struct VideoPlayerView: View {
     @State private var player: AVPlayer?
     @State private var isPlaying: Bool = true
     @State private var showControls: Bool = true
+    @State private var showAudioSheet: Bool = false
+    @State private var audioTracks: [AudioTrackOption] = []
     
     public init(streamUrl: String, title: String, playlist: [(url: String, title: String)] = []) {
         if playlist.isEmpty {
@@ -85,6 +87,19 @@ public struct VideoPlayerView: View {
                         .padding(.leading, 8)
                         
                         Spacer()
+                        
+                        // Audio Track / Language Selector Button
+                        Button {
+                            refreshAudioTracks()
+                            showAudioSheet = true
+                        } label: {
+                            Image(systemName: "waveform.circle.fill")
+                                .font(.system(size: 20))
+                                .foregroundColor(.cyan)
+                                .padding(10)
+                                .background(Color.black.opacity(0.65))
+                                .clipShape(Circle())
+                        }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
@@ -158,6 +173,55 @@ public struct VideoPlayerView: View {
                 .transition(.opacity)
             }
         }
+        .sheet(isPresented: $showAudioSheet) {
+            NavigationView {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    if audioTracks.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "waveform")
+                                .font(.system(size: 40))
+                                .foregroundColor(.gray)
+                            Text("Standard Stereo Audio")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                            Text("No alternate language streams found in this video.")
+                                .font(.caption)
+                                .foregroundColor(.gray)
+                        }
+                    } else {
+                        List(audioTracks) { track in
+                            Button(action: {
+                                selectAudioOption(track)
+                                showAudioSheet = false
+                            }) {
+                                HStack {
+                                    Text(track.displayName)
+                                        .foregroundColor(track.isSelected ? .cyan : .white)
+                                        .font(.body)
+                                    Spacer()
+                                    if track.isSelected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundColor(.cyan)
+                                    }
+                                }
+                            }
+                            .listRowBackground(Color(white: 0.12))
+                        }
+                        .scrollContentBackground(.hidden)
+                    }
+                }
+                .navigationTitle("Audio Language")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showAudioSheet = false }
+                            .foregroundColor(.cyan)
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onAppear {
             setupAudioSession()
             loadCurrentMedia()
@@ -166,6 +230,32 @@ public struct VideoPlayerView: View {
             player?.pause()
             player = nil
         }
+    }
+    
+    private func refreshAudioTracks() {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible) else {
+            audioTracks = []
+            return
+        }
+        let currentSelected = item.currentMediaSelection.selectedMediaOption(in: group)
+        audioTracks = group.options.map { opt in
+            AudioTrackOption(
+                id: opt.displayName,
+                displayName: opt.displayName,
+                option: opt,
+                isSelected: (opt == currentSelected)
+            )
+        }
+    }
+    
+    private func selectAudioOption(_ option: AudioTrackOption) {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible) else {
+            return
+        }
+        item.select(option.option, in: group)
+        refreshAudioTracks()
     }
     
     private var hasPrevious: Bool {
@@ -249,4 +339,11 @@ public struct NativeAVPlayerRepresentable: UIViewControllerRepresentable {
     public func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {
         uiViewController.player = player
     }
+}
+
+public struct AudioTrackOption: Identifiable, Hashable {
+    public let id: String
+    public let displayName: String
+    public let option: AVMediaSelectionOption
+    public let isSelected: Bool
 }

@@ -1385,6 +1385,10 @@
                     <h3 class="section-title">Available Movies &amp; Library</h3>
                     <span class="count-pill" id="avail-count-pill">0</span>
                 </div>
+                <div class="sort-tabs-container" style="display:flex; gap:8px;">
+                    <button class="action-btn active" id="btn-dash-sort-recent" onclick="setDashboardSort('recent')" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer; background:rgba(0,242,254,0.2); border:1px solid var(--primary-cyan); color:#00f2fe;">🕒 Recent</button>
+                    <button class="action-btn" id="btn-dash-sort-az" onclick="setDashboardSort('az')" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#94a3b8;">🔤 A-Z</button>
+                </div>
             </div>
             <p class="section-desc">100% completed media stored on Server, ready to stream to Samsung TV or mobile browser.</p>
 
@@ -1943,6 +1947,34 @@
             container.innerHTML = html;
         }
 
+        let dashboardSortOrder = 'recent';
+
+        function setDashboardSort(order) {
+            dashboardSortOrder = order;
+            const btnRecent = document.getElementById('btn-dash-sort-recent');
+            const btnAz = document.getElementById('btn-dash-sort-az');
+            if (btnRecent && btnAz) {
+                if (order === 'recent') {
+                    btnRecent.style.background = 'rgba(0,242,254,0.2)';
+                    btnRecent.style.borderColor = 'var(--primary-cyan)';
+                    btnRecent.style.color = '#00f2fe';
+                    btnAz.style.background = 'rgba(255,255,255,0.06)';
+                    btnAz.style.borderColor = 'rgba(255,255,255,0.15)';
+                    btnAz.style.color = '#94a3b8';
+                } else {
+                    btnAz.style.background = 'rgba(0,242,254,0.2)';
+                    btnAz.style.borderColor = 'var(--primary-cyan)';
+                    btnAz.style.color = '#00f2fe';
+                    btnRecent.style.background = 'rgba(255,255,255,0.06)';
+                    btnRecent.style.borderColor = 'rgba(255,255,255,0.15)';
+                    btnRecent.style.color = '#94a3b8';
+                }
+            }
+            if (lastDashboardData && lastDashboardData.available_movies) {
+                renderAvailableList(lastDashboardData.available_movies);
+            }
+        }
+
         function renderAvailableList(movies) {
             const container = document.getElementById('available-list');
             if (!container) return;
@@ -1960,8 +1992,17 @@
                 return;
             }
 
+            let displayMovies = (movies || []).slice();
+            if (dashboardSortOrder === 'az') {
+                displayMovies.sort((a, b) => {
+                    const titleA = (a.clean_title || a.cleanTitle || a.name || '').toLowerCase();
+                    const titleB = (b.clean_title || b.cleanTitle || b.name || '').toLowerCase();
+                    return titleA.localeCompare(titleB);
+                });
+            }
+
             let html = '';
-            movies.forEach((movie, idx) => {
+            displayMovies.forEach((movie, idx) => {
                 const titleStr = movie.clean_title || movie.name;
                 const isDownloading = Boolean(movie.is_downloading);
                 const isPaused = Boolean(movie.is_paused);

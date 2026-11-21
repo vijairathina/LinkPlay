@@ -16,6 +16,7 @@ window.VideoPlayer = (function() {
     let rpiAvailableMovies = [];
     let rpiDownloadingItems = [];
     let activeSubtab = 'available';
+    let availableSortOrder = 'recent'; // 'recent' or 'az'
 
     try {
         currentTheme = localStorage.getItem('tvhub_theme') || 'night';
@@ -306,8 +307,17 @@ window.VideoPlayer = (function() {
 
         const focusedId = document.activeElement ? document.activeElement.id : null;
 
+        let displayMovies = (movies || []).slice();
+        if (availableSortOrder === 'az') {
+            displayMovies.sort((a, b) => {
+                const titleA = (a.clean_title || a.cleanTitle || cleanTorrentTitle(a.name) || '').toLowerCase();
+                const titleB = (b.clean_title || b.cleanTitle || cleanTorrentTitle(b.name) || '').toLowerCase();
+                return titleA.localeCompare(titleB);
+            });
+        }
+
         listEl.innerHTML = '';
-        movies.forEach((movie, idx) => {
+        displayMovies.forEach((movie, idx) => {
             const card = document.createElement('div');
             card.className = 'player-download-card amnis-download-card';
             const mId = movie.id || `avail-${idx}`;
@@ -655,6 +665,31 @@ window.VideoPlayer = (function() {
                 if (panelDls) panelDls.style.display = 'flex';
                 activeSubtab = 'downloads';
                 fetchRPiDownloads();
+            });
+        }
+
+        const sortRecentBtn = document.getElementById('btn-player-sort-recent');
+        const sortAzBtn = document.getElementById('btn-player-sort-az');
+        if (sortRecentBtn && sortAzBtn) {
+            sortRecentBtn.addEventListener('click', () => {
+                availableSortOrder = 'recent';
+                sortRecentBtn.classList.add('active');
+                sortRecentBtn.style.background = 'rgba(0,242,254,0.25)';
+                sortRecentBtn.style.borderColor = 'var(--primary-cyan)';
+                sortAzBtn.classList.remove('active');
+                sortAzBtn.style.background = '';
+                sortAzBtn.style.borderColor = '';
+                renderAvailableMoviesList(rpiAvailableMovies);
+            });
+            sortAzBtn.addEventListener('click', () => {
+                availableSortOrder = 'az';
+                sortAzBtn.classList.add('active');
+                sortAzBtn.style.background = 'rgba(0,242,254,0.25)';
+                sortAzBtn.style.borderColor = 'var(--primary-cyan)';
+                sortRecentBtn.classList.remove('active');
+                sortRecentBtn.style.background = '';
+                sortRecentBtn.style.borderColor = '';
+                renderAvailableMoviesList(rpiAvailableMovies);
             });
         }
 

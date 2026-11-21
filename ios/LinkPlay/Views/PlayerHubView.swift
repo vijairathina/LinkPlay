@@ -13,14 +13,16 @@ public struct PlayerHubView: View {
     @State private var searchText: String = ""
     @State private var selectedMovie: MovieItem? = nil
     @State private var isLoading: Bool = false
+    @State private var isSortAz: Bool = false
     
     public init() {}
     
     private var filteredMovies: [MovieItem] {
-        if searchText.isEmpty {
-            return movies
+        let base = searchText.isEmpty ? movies : movies.filter { $0.cleanTitle.localizedCaseInsensitiveContains(searchText) }
+        if isSortAz {
+            return base.sorted { $0.cleanTitle.localizedCaseInsensitiveCompare($1.cleanTitle) == .orderedAscending }
         }
-        return movies.filter { $0.cleanTitle.localizedCaseInsensitiveContains(searchText) }
+        return base
     }
     
     public var body: some View {
@@ -43,6 +45,22 @@ public struct PlayerHubView: View {
             .cornerRadius(12)
             .padding(.horizontal)
             .padding(.vertical, 8)
+            
+            // Sort Bar
+            HStack {
+                Text("\(filteredMovies.count) movies ready")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Picker("Sort", selection: $isSortAz) {
+                    Text("🕒 Recent").tag(false)
+                    Text("🔤 A-Z").tag(true)
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .frame(width: 170)
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 6)
             
             if movies.isEmpty && isLoading {
                 Spacer()

@@ -24,6 +24,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+data class AudioTrackInfo(
+    val groupIndex: Int,
+    val trackIndex: Int,
+    val language: String,
+    val displayName: String,
+    val isSelected: Boolean
+)
+
 data class PlaybackState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
@@ -32,6 +40,7 @@ data class PlaybackState(
     val currentTitle: String = "",
     val mediaUrl: String = "",
     val availableAudioTracks: List<String> = emptyList(),
+    val audioTrackInfos: List<AudioTrackInfo> = emptyList(),
     val selectedAudioTrack: String? = null,
     val isError: Boolean = false,
     val errorMessage: String? = null,
@@ -145,25 +154,74 @@ class MediaPlaybackManager(
                         }
 
                         override fun onTracksChanged(tracks: Tracks) {
-                            val audioTrackNames = mutableListOf<String>()
-                            for (trackGroup in tracks.groups) {
-                                if (trackGroup.type == C.TRACK_TYPE_AUDIO) {
-                                    for (i in 0 until trackGroup.length) {
-                                        val format = trackGroup.getTrackFormat(i)
-                                        val lang = format.language ?: "Unknown"
-                                        val label = format.label ?: "$lang (${format.sampleMimeType ?: "audio"})"
-                                        audioTrackNames.add(label)
-                                    }
-                                }
-                            }
-                            _playbackState.value = _playbackState.value.copy(
-                                availableAudioTracks = audioTrackNames
-                            )
+                            updateAudioTracks(tracks)
                         }
                     })
                 }
         }
         return exoPlayer!!
+    }
+
+    fun updateAudioTracks(tracks: Tracks) {
+        val audioTrackNames = mutableListOf<String>()
+        val audioTrackInfos = mutableListOf<AudioTrackInfo>()
+        val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+
+        audioGroups.forEachIndexed { groupIdx, group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val isSelected = group.isTrackSelected(i)
+                val lang = format.language ?: ""
+                val displayLang = if (lang.isNotBlank()) {
+                    try {
+                        val loc = java.util.Locale(lang)
+                        loc.getDisplayLanguage(java.util.Locale.ENGLISH).ifBlank { lang }
+                    } catch (_: Exception) {
+                        lang
+                    }
+                } else {
+                    "Track ${groupIdx + 1}.${i + 1}"
+                }
+                val label = format.label?.takeIf { it.isNotBlank() } ?: displayLang
+                val channels = if (format.channelCount > 0) " (${format.channelCount}ch)" else ""
+                val fullDisplayName = "$label$channels"
+
+                audioTrackNames.add(fullDisplayName)
+                audioTrackInfos.add(
+                    AudioTrackInfo(
+                        groupIndex = groupIdx,
+                        trackIndex = i,
+                        language = lang,
+                        displayName = fullDisplayName,
+                        isSelected = isSelected
+                    )
+                )
+            }
+        }
+
+        val selectedName = audioTrackInfos.firstOrNull { it.isSelected }?.displayName
+            ?: audioTrackInfos.firstOrNull()?.displayName
+
+        _playbackState.value = _playbackState.value.copy(
+            availableAudioTracks = audioTrackNames,
+            audioTrackInfos = audioTrackInfos,
+            selectedAudioTrack = selectedName
+        )
+    }
+
+    fun selectAudioTrack(track: AudioTrackInfo) {
+        val player = exoPlayer ?: return
+        val tracks = player.currentTracks
+        val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (track.groupIndex in audioGroups.indices) {
+            val group = audioGroups[track.groupIndex]
+            val override = TrackSelectionOverride(group.mediaTrackGroup, listOf(track.trackIndex))
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setOverrideForType(override)
+                .build()
+            updateAudioTracks(player.currentTracks)
+        }
     }
 
     fun retry() {

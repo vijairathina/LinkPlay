@@ -337,7 +337,13 @@
                                 <span style="color:#10b981;">🎬</span>
                                 <span>Completed Movies on Server</span>
                             </div>
-                            <div class="queue-stats" id="player-available-stats">Loading...</div>
+                            <div style="display:flex; align-items:center; gap:14px;">
+                                <div class="queue-stats" id="player-available-stats">Loading...</div>
+                                <div class="player-sort-tabs" style="display:flex; gap:8px;">
+                                    <button class="osd-btn focusable active" id="btn-player-sort-recent" tabindex="0" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer; background:rgba(0,242,254,0.25); border-color:var(--primary-cyan);">🕒 Recent</button>
+                                    <button class="osd-btn focusable" id="btn-player-sort-az" tabindex="0" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer;">🔤 A-Z</button>
+                                </div>
+                            </div>
                         </div>
                         <div class="player-downloads-list amnis-downloads-list" id="player-available-list">
                             <!-- Populated dynamically from /api/downloads available_movies -->

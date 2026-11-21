@@ -11,8 +11,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -36,6 +40,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.tvfilehub.core.common.formatTime
 import com.tvfilehub.core.services.AspectRatioMode
+import com.tvfilehub.core.services.AudioTrackInfo
 import com.tvfilehub.core.services.MediaPlaybackManager
 import com.tvfilehub.phone.PhoneApp
 import com.tvfilehub.phone.ui.theme.DarkBackground
@@ -116,6 +121,7 @@ class MobilePlayerActivity : ComponentActivity() {
             var dragSliderFraction by remember { mutableFloatStateOf(0f) }
 
             var quickSeekFeedback by remember { mutableStateOf<String?>(null) }
+            var showAudioDialog by remember { mutableStateOf(false) }
 
             val dur = playbackState.durationMs
             val cur = playbackState.currentPositionMs
@@ -338,11 +344,20 @@ class MobilePlayerActivity : ComponentActivity() {
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
                         )
 
-                        IconButton(onClick = {
-                            playbackManager.cycleAspectRatio()
-                            userActionCount++
-                        }) {
-                            Icon(Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = PrimaryCyan)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                showAudioDialog = true
+                                userActionCount++
+                            }) {
+                                Icon(Icons.Default.Language, contentDescription = "Audio Language", tint = PrimaryCyan)
+                            }
+
+                            IconButton(onClick = {
+                                playbackManager.cycleAspectRatio()
+                                userActionCount++
+                            }) {
+                                Icon(Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = PrimaryCyan)
+                            }
                         }
                     }
                 }
@@ -476,6 +491,92 @@ class MobilePlayerActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
+
+                // 7. Audio Language Selection Dialog
+                if (showAudioDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showAudioDialog = false },
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Language, contentDescription = null, tint = PrimaryCyan)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Select Audio Language", color = Color.White)
+                            }
+                        },
+                        text = {
+                            val audioTracks = playbackState.audioTrackInfos
+                            if (audioTracks.isEmpty()) {
+                                Text(
+                                    "Default stereo audio track active. No additional alternate language streams detected in this file.",
+                                    color = Color.LightGray,
+                                    fontSize = 14.sp
+                                )
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(audioTracks) { track ->
+                                        val isSelected = track.isSelected
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSelected) PrimaryCyan.copy(alpha = 0.2f) else Color(0xFF1E1B29),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                if (isSelected) PrimaryCyan else Color(0xFF3B354D)
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    playbackManager.selectAudioTrack(track)
+                                                    quickSeekFeedback = "Audio: ${track.displayName}"
+                                                    showAudioDialog = false
+                                                }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = track.displayName,
+                                                        color = if (isSelected) PrimaryCyan else Color.White,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                    if (track.language.isNotBlank()) {
+                                                        Text(
+                                                            text = "ISO Code: ${track.language}",
+                                                            color = Color.Gray,
+                                                            fontSize = 11.sp
+                                                        )
+                                                    }
+                                                }
+                                                if (isSelected) {
+                                                    Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = "Selected",
+                                                        tint = PrimaryCyan,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showAudioDialog = false }) {
+                                Text("Close", color = PrimaryCyan)
+                            }
+                        },
+                        containerColor = DarkBackground
+                    )
                 }
             }
         }

@@ -23,9 +23,18 @@ import com.tvfilehub.phone.ui.transfer.FileTransferScreen
 import com.tvfilehub.phone.ui.transfer.FileTransferViewModel
 
 @Composable
-fun PhoneNavHost() {
+fun PhoneNavHost(
+    requestedScreen: MutableState<Screen?>? = null
+) {
     val context = LocalContext.current
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
+
+    LaunchedEffect(requestedScreen?.value) {
+        requestedScreen?.value?.let {
+            currentScreen = it
+            requestedScreen.value = null
+        }
+    }
 
     val homeViewModel = remember {
         HomeViewModel(PhoneApp.instance.mediaRepository, PhoneApp.instance.torrentRepository)

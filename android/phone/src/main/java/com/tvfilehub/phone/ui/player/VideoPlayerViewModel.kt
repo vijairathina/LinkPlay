@@ -21,15 +21,27 @@ enum class PlayerSubtab {
     DOWNLOADING
 }
 
+enum class VideoSortOrder(val label: String) {
+    RECENT("Recent"),
+    NAME_ASC("A-Z")
+}
+
 data class VideoPlayerUiState(
     val activeSubtab: PlayerSubtab = PlayerSubtab.AVAILABLE,
+    val sortOrder: VideoSortOrder = VideoSortOrder.RECENT,
     val isLoading: Boolean = false,
     val availableMovies: List<DownloadItem> = emptyList(),
     val currentlyDownloading: List<DownloadItem> = emptyList(),
     val localDownloadProgress: Map<String, Int> = emptyMap(),
     val systemStatus: com.tvfilehub.core.models.SystemStatus = com.tvfilehub.core.models.SystemStatus(),
     val errorMessage: String? = null
-)
+) {
+    val sortedAvailableMovies: List<DownloadItem>
+        get() = when (sortOrder) {
+            VideoSortOrder.RECENT -> availableMovies
+            VideoSortOrder.NAME_ASC -> availableMovies.sortedBy { (it.cleanTitle.ifBlank { it.name }).lowercase() }
+        }
+}
 
 class VideoPlayerViewModel(
     private val torrentRepository: TorrentRepository
@@ -81,6 +93,10 @@ class VideoPlayerViewModel(
 
     fun setSubtab(subtab: PlayerSubtab) {
         _uiState.value = _uiState.value.copy(activeSubtab = subtab)
+    }
+
+    fun setSortOrder(order: VideoSortOrder) {
+        _uiState.value = _uiState.value.copy(sortOrder = order)
     }
 
     fun loadData() {
