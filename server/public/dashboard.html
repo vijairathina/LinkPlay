@@ -77,12 +77,20 @@
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+            gap: 12px;
+        }
+
+        .nav-row-main {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-width: 0;
         }
 
         .nav-brand {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             min-width: 0;
         }
 
@@ -117,11 +125,69 @@
             white-space: nowrap;
         }
 
-        .nav-links {
+        .nav-status-group {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-shrink: 0;
+        }
+
+        .online-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            font-size: 11px;
+            font-weight: 700;
+            color: #34d399;
+            white-space: nowrap;
+        }
+
+        .online-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulseDot 2s infinite ease-in-out;
+        }
+
+        .nav-install-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.18), rgba(79, 172, 254, 0.28));
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            color: #00f2fe;
+            text-decoration: none;
+            font-size: 11.5px;
+            font-weight: 700;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .nav-install-btn:hover, .nav-install-btn:active {
+            background: linear-gradient(135deg, #00f2fe, #4facfe);
+            color: #000;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.4);
+        }
+
+        .nav-row-sub {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .nav-action-links {
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
         .target-badge-pill {
@@ -135,6 +201,7 @@
             font-size: 11px;
             font-weight: 700;
             color: #34d399;
+            white-space: nowrap;
         }
 
         .target-dot {
@@ -1383,38 +1450,125 @@
         /* Mobile Responsive Adjustments */
         @media (max-width: 768px) {
             body {
-                padding: 12px 14px;
+                padding: 10px 10px;
             }
-            .ott-hero {
-                padding: 20px 18px;
-                min-height: 220px;
-            }
-            .ott-hero-title {
-                font-size: 20px;
-            }
-            .ott-movie-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 10px;
-            }
-            .rail-card {
-                flex: 0 0 180px;
-            }
-            .ott-poster-title {
-                font-size: 12px;
-                min-height: 32px;
-            }
-            .audio-track-dropdown {
-                max-width: 120px;
-                font-size: 11px;
-            }
-            .ott-search-box {
-                max-width: 100%;
+            .dashboard-container {
+                gap: 14px;
             }
             .top-nav {
-                padding: 10px 14px;
+                flex-direction: column;
+                align-items: stretch;
+                padding: 10px 12px;
+                gap: 10px;
+                border-radius: 14px;
+            }
+            .nav-row-main {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                gap: 8px;
+            }
+            .nav-row-sub {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                gap: 8px;
             }
             .nav-brand h1 {
                 font-size: 15px;
+            }
+            .nav-brand span {
+                font-size: 10px;
+            }
+            .nav-status-group {
+                gap: 6px;
+            }
+            .online-status-pill {
+                padding: 4px 8px;
+                font-size: 10.5px;
+            }
+            .nav-install-btn {
+                padding: 5px 9px;
+                font-size: 11px;
+            }
+            .target-badge-pill {
+                padding: 5px 9px;
+                font-size: 10.5px;
+                max-width: 52%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .nav-btn {
+                padding: 6px 10px;
+                font-size: 11px;
+                min-height: 32px;
+            }
+            .ott-hero {
+                padding: 18px 14px;
+                min-height: 200px;
+            }
+            .ott-hero-title {
+                font-size: 18px;
+            }
+            .ott-movie-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+            }
+            .rail-card {
+                flex: 0 0 160px;
+            }
+            .ott-poster-title {
+                font-size: 11.5px;
+                min-height: 30px;
+            }
+            .audio-track-dropdown {
+                max-width: 110px;
+                font-size: 10.5px;
+            }
+            .ott-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .ott-search-box {
+                max-width: 100%;
+                width: 100%;
+            }
+            .ott-filters-group {
+                display: flex;
+                overflow-x: auto;
+                flex-wrap: nowrap;
+                max-width: 100%;
+                padding-bottom: 4px;
+                scrollbar-width: none;
+                gap: 6px;
+            }
+            .ott-filters-group::-webkit-scrollbar {
+                display: none;
+            }
+            .ott-filter-pill {
+                flex-shrink: 0;
+                white-space: nowrap;
+                padding: 5px 10px;
+                font-size: 11px;
+            }
+            .magnet-card {
+                padding: 12px;
+            }
+            .magnet-form {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .btn-magnet {
+                width: 100%;
+                justify-content: center;
+            }
+            .magnet-tools-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
             }
         }
     </style>
@@ -1423,20 +1577,34 @@
     <div class="dashboard-container">
         <!-- Top Navigation -->
         <nav class="top-nav">
-            <div class="nav-brand">
-                <span class="brand-icon">⚡</span>
-                <div class="brand-text">
-                    <h1>LinkPlay Video Hub</h1>
-                    <span>Video Streaming &amp; Library</span>
+            <div class="nav-row-main">
+                <div class="nav-brand">
+                    <span class="brand-icon">⚡</span>
+                    <div class="brand-text">
+                        <h1>LinkPlay</h1>
+                        <span>OTT Video Hub</span>
+                    </div>
+                </div>
+                <div class="nav-status-group">
+                    <div class="online-status-pill">
+                        <span class="online-dot"></span>
+                        <span>Online</span>
+                    </div>
+                    <a href="/LinkPlay.apk" class="nav-install-btn" download title="Download and install LinkPlay Android App">
+                        <span>📱</span>
+                        <span>Install App</span>
+                    </a>
                 </div>
             </div>
-            <div class="nav-links">
+            <div class="nav-row-sub">
                 <div class="target-badge-pill" id="nav-target-badge">
                     <span class="target-dot"></span>
                     <span id="nav-target-text">Target: Server Storage</span>
                 </div>
-                <a href="/sender" class="nav-btn">📤 Sender</a>
-                <a href="/downloads" class="nav-btn active">🎬 Videos</a>
+                <div class="nav-action-links">
+                    <a href="/sender" class="nav-btn">📤 Sender</a>
+                    <a href="/downloads" class="nav-btn active">🎬 OTT Videos</a>
+                </div>
             </div>
         </nav>
 
@@ -1532,7 +1700,7 @@
                     <span>📁</span>
                     <span>Browse .torrent</span>
                 </button>
-                <input type="file" id="file-torrent-input" accept=".torrent" style="display: none;">
+                <input type="file" id="file-torrent-input" accept=".torrent" multiple style="display: none;">
             </div>
         </div>
 
@@ -2473,43 +2641,58 @@
         }
 
         if (magnetForm) {
-            magnetForm.addEventListener('submit', (e) => {
+            magnetForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const magnet = (magnetInput.value || '').trim();
-                if (!magnet) return;
+                const raw = (magnetInput.value || '').trim();
+                if (!raw) return;
 
-                fetch('/api/torrent/download', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: json.dumps ? JSON.stringify({ magnet: magnet }) : `{"magnet":"${magnet}"}`
-                })
-                .then(r => r.json())
-                .then(res => {
-                    showToast('Magnet link sent to Server! Background download started.');
-                    magnetInput.value = '';
-                    fetchDashboard();
-                })
-                .catch(err => showToast('Failed to start magnet download'));
+                const lines = raw.split(/[\r\n]+/).map(s => s.trim()).filter(s => s.length > 0);
+                const magnets = lines.filter(s => s.startsWith('magnet:'));
+                if (magnets.length === 0) {
+                    showToast('Please enter a valid magnet link starting with magnet:?', '⚠️');
+                    return;
+                }
+
+                showToast(`Sending ${magnets.length} magnet link(s) to Server...`);
+                let successCount = 0;
+                for (const mag of magnets) {
+                    try {
+                        const r = await fetch('/api/torrent/download', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ magnet: mag })
+                        });
+                        if (r.ok) successCount++;
+                    } catch (err) {
+                        console.error('Failed to send magnet:', err);
+                    }
+                }
+                showToast(`${successCount}/${magnets.length} magnet download(s) added to Server queue!`);
+                magnetInput.value = '';
+                fetchDashboard();
             });
         }
 
         if (btnBrowseTorrent && fileTorrentInput) {
             btnBrowseTorrent.addEventListener('click', () => fileTorrentInput.click());
-            fileTorrentInput.addEventListener('change', () => {
-                if (fileTorrentInput.files && fileTorrentInput.files[0]) {
-                    const file = fileTorrentInput.files[0];
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    showToast(`Sending ${file.name} to Server...`);
-
-                    fetch('/upload', { method: 'POST', body: formData })
-                        .then(r => r.json())
-                        .then(() => {
-                            showToast('Torrent uploaded! Enqueued on Server.');
-                            fileTorrentInput.value = '';
-                            fetchDashboard();
-                        })
-                        .catch(() => showToast('Upload failed'));
+            fileTorrentInput.addEventListener('change', async () => {
+                if (fileTorrentInput.files && fileTorrentInput.files.length > 0) {
+                    const files = Array.from(fileTorrentInput.files);
+                    showToast(`Sending ${files.length} torrent file(s) to Server...`);
+                    let successCount = 0;
+                    for (const file of files) {
+                        try {
+                            const formData = new FormData();
+                            formData.append('file', file);
+                            const r = await fetch('/upload', { method: 'POST', body: formData });
+                            if (r.ok) successCount++;
+                        } catch (err) {
+                            console.error('Failed to upload torrent:', err);
+                        }
+                    }
+                    showToast(`${successCount}/${files.length} torrent(s) uploaded & enqueued!`);
+                    fileTorrentInput.value = '';
+                    fetchDashboard();
                 }
             });
         }

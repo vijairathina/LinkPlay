@@ -258,7 +258,8 @@ def parse_torrent_files(torrent_path):
                 file_name = path_parts[-1] if path_parts else f'file_{idx}'
                 if file_name.lower().endswith(video_exts):
                     downloaded_path = find_media_file(file_name)
-                    is_downloaded = bool(downloaded_path and os.path.exists(downloaded_path) and os.path.getsize(downloaded_path) > 0)
+                    has_marker = bool(downloaded_path and (os.path.exists(downloaded_path + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, file_name + '.done')) or downloaded_path.startswith(UPLOADS_DIR)))
+                    is_downloaded = bool(downloaded_path and os.path.exists(downloaded_path) and has_marker)
                     url = f"http://{HOST_IP}:{PORT}/files/{urllib.parse.quote(file_name)}" if is_downloaded else f"http://{HOST_IP}:8889/{idx}"
                     files_list.append({
                         'index': idx,
@@ -276,7 +277,8 @@ def parse_torrent_files(torrent_path):
             length = info.get('length', 0)
             if name.lower().endswith(video_exts):
                 downloaded_path = find_media_file(name)
-                is_downloaded = bool(downloaded_path and os.path.exists(downloaded_path) and os.path.getsize(downloaded_path) > 0)
+                has_marker = bool(downloaded_path and (os.path.exists(downloaded_path + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, name + '.done')) or downloaded_path.startswith(UPLOADS_DIR)))
+                is_downloaded = bool(downloaded_path and os.path.exists(downloaded_path) and has_marker)
                 url = f"http://{HOST_IP}:{PORT}/files/{urllib.parse.quote(name)}" if is_downloaded else f"http://{HOST_IP}:8889/0"
                 files_list.append({
                     'index': 0,
@@ -319,7 +321,8 @@ def extract_magnet_name(magnet_uri):
 def is_torrent_fully_downloaded(torrent_path_or_filename):
     """
     Checks whether all media files for a torrent are 100% completed on disk.
-    Auto-creates .done marker files when confirmed complete.
+    Only returns True if verified .done markers exist on disk.
+    NEVER marks complete based solely on sparse pre-allocated file size.
     """
     if not torrent_path_or_filename:
         return False
@@ -330,7 +333,7 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
     t_name = os.path.basename(t_path)
     stem = re.sub(r'\.torrent$', '', t_name, flags=re.IGNORECASE).strip()
 
-    # If top-level .done marker exists
+    # If top-level verified .done marker exists
     if os.path.exists(os.path.join(DOWNLOADS_DIR, t_name + '.done')) or \
        os.path.exists(os.path.join(DOWNLOADS_DIR, stem + '.done')):
         return True
@@ -339,17 +342,12 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
     files = parse_torrent_files(t_path)
     if not files:
         exp_name, exp_size = get_torrent_main_file_info(t_path)
-        if exp_name and exp_size > 0:
+        if exp_name:
             for root, _, disk_files in os.walk(DOWNLOADS_DIR):
                 if exp_name in disk_files:
                     fp = os.path.join(root, exp_name)
                     has_m = os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, exp_name + '.done'))
-                    is_sz = (os.path.getsize(fp) >= exp_size) if os.path.exists(fp) else False
-                    if has_m or is_sz:
-                        if not has_m and is_sz:
-                            try:
-                                with open(fp + '.done', 'w') as df: df.write('1')
-                            except Exception: pass
+                    if has_m:
                         return True
         return False
 
@@ -371,47 +369,55 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
             break
 
         has_marker = os.path.exists(found_fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, v_name + '.done'))
-        is_size_match = False
-        try:
-            cur_sz = os.path.getsize(found_fp)
-            exp_sz = vf.get('length', 0)
-            if exp_sz > 0 and cur_sz >= exp_sz:
-                is_size_match = True
-        except Exception:
-            pass
-
-        if has_marker or is_size_match:
+        if has_marker:
             found_count += 1
-            if not has_marker and is_size_match:
-                try:
-                    with open(found_fp + '.done', 'w') as df: df.write('1')
-                except Exception: pass
         else:
             all_done = False
             break
 
     if all_done and found_count == len(video_files):
-        try:
-            with open(os.path.join(DOWNLOADS_DIR, stem + '.done'), 'w') as df: df.write('1')
-        except Exception: pass
         return True
 
     return False
 
 
 def get_torrent_disk_progress(t_path):
-    """Calculates progress (percentage, downloaded_bytes, total_bytes) from disk files."""
+    """
+    Calculates progress (percentage, downloaded_bytes, total_bytes) from disk files.
+    Accurately measures sparse pre-allocated files using st_blocks on Linux.
+    Never returns 100% unless genuine verified .done markers exist.
+    """
     if not t_path or not os.path.exists(t_path):
         return 0, 0, 0
+
+    t_name = os.path.basename(t_path)
+    stem = re.sub(r'\.torrent$', '', t_name, flags=re.IGNORECASE).strip()
+
+    # If verified complete on disk with marker, return 100%
+    if os.path.exists(os.path.join(DOWNLOADS_DIR, t_name + '.done')) or \
+       os.path.exists(os.path.join(DOWNLOADS_DIR, stem + '.done')):
+        files = parse_torrent_files(t_path)
+        if files:
+            tot = sum(f.get('length', 0) for f in files if f.get('name') and not f['name'].startswith('.pad'))
+            return 100, tot, tot
+        _, exp_sz = get_torrent_main_file_info(t_path)
+        return 100, exp_sz, exp_sz
+
     files = parse_torrent_files(t_path)
     if not files:
         exp_name, exp_size = get_torrent_main_file_info(t_path)
         if exp_name and exp_size > 0:
             for root, _, disk_files in os.walk(DOWNLOADS_DIR):
                 if exp_name in disk_files:
-                    act = os.path.getsize(os.path.join(root, exp_name))
-                    prog = min(100, int((act / exp_size) * 100))
-                    return prog, act, exp_size
+                    fp = os.path.join(root, exp_name)
+                    has_done = os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, exp_name + '.done'))
+                    if has_done:
+                        return 100, exp_size, exp_size
+                    st = os.stat(fp)
+                    # On Linux, st_blocks * 512 gives true written bytes for sparse files
+                    act = (st.st_blocks * 512) if hasattr(st, 'st_blocks') and st.st_blocks > 0 else st.st_size
+                    prog = min(99, int((act / exp_size) * 100))
+                    return prog, min(act, exp_size), exp_size
         return 0, 0, 0
 
     video_files = [f for f in files if f.get('name') and not f['name'].startswith('.pad')]
@@ -423,16 +429,31 @@ def get_torrent_disk_progress(t_path):
         return 0, 0, 0
 
     downloaded_len = 0
+    all_files_have_marker = True
     for vf in video_files:
         v_name = vf['name']
         v_len = vf.get('length', 0)
+        found = False
         for root, _, disk_files in os.walk(DOWNLOADS_DIR):
             if v_name in disk_files:
-                act = os.path.getsize(os.path.join(root, v_name))
-                downloaded_len += min(v_len, act)
+                found = True
+                fp = os.path.join(root, v_name)
+                has_done = os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, v_name + '.done'))
+                if has_done:
+                    downloaded_len += v_len
+                else:
+                    all_files_have_marker = False
+                    st = os.stat(fp)
+                    act = (st.st_blocks * 512) if hasattr(st, 'st_blocks') and st.st_blocks > 0 else st.st_size
+                    downloaded_len += min(v_len, act)
                 break
+        if not found:
+            all_files_have_marker = False
 
-    prog = min(100, int((downloaded_len / total_len) * 100))
+    if all_files_have_marker and len(video_files) > 0:
+        return 100, total_len, total_len
+
+    prog = min(99, int((downloaded_len / total_len) * 100))
     return prog, downloaded_len, total_len
 
 
@@ -465,6 +486,15 @@ def find_downloaded_video(filename_or_query):
                         fp = os.path.join(root, f)
                         if os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, f + '.done')):
                             return fp
+
+    # Also check UPLOADS_DIR for directly uploaded video files
+    if os.path.exists(UPLOADS_DIR):
+        clean_target = os.path.basename(filename_or_query).strip()
+        for root, _, files in os.walk(UPLOADS_DIR):
+            for f in files:
+                if f.lower().endswith(('.mkv', '.mp4', '.avi', '.mov', '.webm', '.ts')):
+                    if f == clean_target or (stem and stem.lower() in f.lower()):
+                        return os.path.join(root, f)
 
     return None
 
@@ -927,6 +957,8 @@ class TorrentStreamManager:
             for item in self.queue:
                 if item["filename"] == fname or item["torrent_path"] == torrent_path_or_magnet:
                     # If previously marked completed but not actually on disk, revive it
+                    item["is_paused"] = False
+                    item["retry_count"] = 0
                     if item.get("completed", False) and not find_downloaded_video(fname):
                         item["completed"] = False
                         item["progress"] = 0
@@ -950,6 +982,9 @@ class TorrentStreamManager:
                         insert_idx = min(insert_idx, low_idx)
                         self.queue.insert(insert_idx, item)
                     print(f"[Queue] Updated existing queue item for '{clean}' (Priority: {item['priority']})")
+                    try:
+                        broadcast_message({"type": "torrent_queue_update", "queue": self.get_queue()})
+                    except Exception: pass
                     return True
 
             exp_size = 0
@@ -1000,6 +1035,9 @@ class TorrentStreamManager:
                         self._kill_bg_download()
 
             print(f"[Queue] Enqueued torrent: '{clean}' (Priority: {item['priority']})")
+            try:
+                broadcast_message({"type": "torrent_queue_update", "queue": self.get_queue()})
+            except Exception: pass
             return True
 
     def start_torrent(self, torrent_path_or_magnet, title=None, file_idx=None):
@@ -1023,7 +1061,8 @@ class TorrentStreamManager:
                         ep_name = target_ep.get("name")
                         if ep_name:
                             ep_found = find_media_file(ep_name)
-                            if ep_found and os.path.exists(ep_found) and os.path.getsize(ep_found) > 0:
+                            ep_has_marker = bool(ep_found and (os.path.exists(ep_found + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, ep_name + '.done')) or ep_found.startswith(UPLOADS_DIR)))
+                            if ep_found and os.path.exists(ep_found) and ep_has_marker:
                                 import urllib.parse
                                 direct_ep_url = f"http://{self.host_ip}:{PORT}/files/{urllib.parse.quote(os.path.basename(ep_found))}"
                                 print(f"[TorrentEngine] Episode #{file_idx} '{ep_name}' is ALREADY 100% DOWNLOADED at: {ep_found}")
@@ -2077,9 +2116,12 @@ class TorrentStreamManager:
                                     "stream_url": f"http://{effective_host}/files/{urllib.parse.quote(v_base)}"
                                 })
                         continue
-                    if disk_prog > 0:
-                        progress_val = disk_prog
-                        downloaded_str = format_bytes(disk_dl)
+                    else:
+                        if disk_prog > 0:
+                            progress_val = disk_prog
+                            item["progress"] = disk_prog
+                        if disk_dl > 0:
+                            downloaded_str = format_bytes(disk_dl)
                         if disk_tot > 0 and (total_str == "Calculating..." or total_str == "0 B"):
                             total_str = format_bytes(disk_tot)
 
@@ -2668,7 +2710,8 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 if episode_param:
                     ep_clean = os.path.basename(episode_param)
                     ep_path = find_media_file(ep_clean)
-                    if ep_path and os.path.exists(ep_path) and os.path.getsize(ep_path) > 0:
+                    ep_has_m = bool(ep_path and (os.path.exists(ep_path + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, ep_clean + '.done')) or ep_path.startswith(UPLOADS_DIR)))
+                    if ep_path and os.path.exists(ep_path) and ep_has_m:
                         import urllib.parse
                         direct_url = f"http://{TORRENT_MANAGER.host_ip}:{PORT}/files/{urllib.parse.quote(os.path.basename(ep_path))}"
                         print(f"[TorrentEngine] Episode '{ep_clean}' directly served from disk: {direct_url}")

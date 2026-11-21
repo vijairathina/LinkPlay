@@ -62,84 +62,181 @@
             margin: 0 auto;
         }
 
-        /* Top Nav Bar */
-        .nav-bar {
+        /* Top Navigation Bar */
+        .top-nav {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: rgba(18, 18, 30, 0.7);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px 18px;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             margin-bottom: 20px;
-            gap: 10px;
-            flex-wrap: wrap;
+            gap: 12px;
         }
 
-        .brand-badge {
-            display: inline-flex;
+        .nav-row-main {
+            display: flex;
             align-items: center;
-            gap: 8px;
-            text-decoration: none;
+            gap: 14px;
+            min-width: 0;
         }
 
-        .brand-badge h1 {
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-icon {
             font-size: 22px;
+            line-height: 1;
+            flex-shrink: 0;
+            background: var(--gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .brand-text h1 {
+            font-size: 17px;
             font-weight: 800;
             background: var(--gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.3px;
+            white-space: nowrap;
         }
 
-        .nav-dashboard-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 16px;
-            background: linear-gradient(135deg, rgba(123, 44, 191, 0.25), rgba(0, 242, 254, 0.25));
-            border: 1px solid rgba(0, 242, 254, 0.4);
-            border-radius: 999px;
-            color: var(--cyan);
-            font-weight: 700;
-            font-size: 13px;
-            text-decoration: none;
-            transition: all 0.2s ease;
-        }
-
-        .nav-dashboard-link:hover, .nav-dashboard-link:active {
-            transform: translateY(-1px);
-            box-shadow: var(--cyan-glow);
-            border-color: var(--cyan);
-        }
-
-        /* Header Subtitle & Target Status */
-        .header-meta {
-            margin-bottom: 20px;
-            text-align: center;
-        }
-
-        .header-meta p {
+        .brand-text span {
+            font-size: 11px;
             color: var(--text-muted);
-            font-size: 13px;
-            margin-bottom: 10px;
+            white-space: nowrap;
         }
 
-        .target-tv-badge {
-            display: inline-flex;
+        .nav-status-group {
+            display: flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 14px;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            border-radius: 20px;
-            color: #10b981;
-            font-size: 12px;
-            font-weight: 600;
+            flex-shrink: 0;
         }
 
-        .status-dot {
+        .online-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            font-size: 11px;
+            font-weight: 700;
+            color: #34d399;
+            white-space: nowrap;
+        }
+
+        .online-dot {
             width: 7px;
             height: 7px;
             border-radius: 50%;
             background: #10b981;
-            animation: pulse-dot 2s infinite;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse-dot 2s infinite ease-in-out;
+        }
+
+        .nav-install-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.18), rgba(79, 172, 254, 0.28));
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            color: #00f2fe;
+            text-decoration: none;
+            font-size: 11.5px;
+            font-weight: 700;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .nav-install-btn:hover, .nav-install-btn:active {
+            background: linear-gradient(135deg, #00f2fe, #4facfe);
+            color: #000;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.4);
+        }
+
+        .nav-row-sub {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .nav-action-links {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .target-badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            font-size: 11px;
+            font-weight: 700;
+            color: #34d399;
+            white-space: nowrap;
+        }
+
+        .target-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse-dot 2s infinite ease-in-out;
+        }
+
+        .nav-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-decoration: none;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s ease;
+            cursor: pointer;
+            min-height: 34px;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .nav-btn.active {
+            background: var(--gradient);
+            color: #000000;
+            border: none;
+            font-weight: 700;
         }
 
         @keyframes pulse-dot {
@@ -609,15 +706,53 @@
                 border-radius: 20px;
                 box-shadow: 0 10px 30px rgba(0,0,0,0.5);
             }
-            .nav-bar {
+            .top-nav {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 10px 12px;
+                gap: 10px;
+                border-radius: 14px;
                 margin-bottom: 14px;
             }
-            .brand-badge h1 {
-                font-size: 20px;
+            .nav-row-main {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                gap: 8px;
             }
-            .nav-dashboard-link {
-                padding: 6px 12px;
-                font-size: 12px;
+            .nav-row-sub {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                gap: 8px;
+            }
+            .nav-brand h1 {
+                font-size: 15px;
+            }
+            .nav-brand span {
+                font-size: 10px;
+            }
+            .online-status-pill {
+                padding: 4px 8px;
+                font-size: 10.5px;
+            }
+            .nav-install-btn {
+                padding: 5px 9px;
+                font-size: 11px;
+            }
+            .target-badge-pill {
+                padding: 5px 9px;
+                font-size: 10.5px;
+                max-width: 52%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .nav-btn {
+                padding: 6px 10px;
+                font-size: 11px;
+                min-height: 32px;
             }
             .dropzone {
                 padding: 22px 12px;
@@ -671,23 +806,37 @@
 <body>
     <div class="container">
         <!-- Top App Navigation -->
-        <div class="nav-bar">
-            <a href="/" class="brand-badge">
-                <h1>LinkPlay</h1>
-            </a>
-            <a href="/downloads" class="nav-dashboard-link">
-                <span>🎬</span>
-                <span>Library &amp; Player →</span>
-            </a>
-        </div>
-
-        <div class="header-meta">
-            <p>Send videos, audio &amp; media files wirelessly to Server &amp; TV</p>
-            <div class="target-tv-badge">
-                <span class="status-dot"></span>
-                <span id="target-tv-text">Target: Server Storage</span>
+        <nav class="top-nav">
+            <div class="nav-row-main">
+                <a href="/" class="nav-brand" style="text-decoration: none;">
+                    <span class="brand-icon">⚡</span>
+                    <div class="brand-text">
+                        <h1>LinkPlay</h1>
+                        <span>Wireless Sender</span>
+                    </div>
+                </a>
+                <div class="nav-status-group">
+                    <div class="online-status-pill">
+                        <span class="online-dot"></span>
+                        <span>Online</span>
+                    </div>
+                    <a href="/LinkPlay.apk" class="nav-install-btn" download title="Download and install LinkPlay Android App">
+                        <span>📱</span>
+                        <span>Install App</span>
+                    </a>
+                </div>
             </div>
-        </div>
+            <div class="nav-row-sub">
+                <div class="target-badge-pill" id="target-tv-text-wrap">
+                    <span class="target-dot"></span>
+                    <span id="target-tv-text">Target: Server Storage</span>
+                </div>
+                <div class="nav-action-links">
+                    <a href="/sender" class="nav-btn active">📤 Sender</a>
+                    <a href="/downloads" class="nav-btn">🎬 OTT Videos</a>
+                </div>
+            </div>
+        </nav>
 
         <!-- Touch-Friendly Upload Dropzone -->
         <div class="dropzone" id="dropzone">
