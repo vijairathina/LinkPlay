@@ -21,7 +21,11 @@ class DynamicHostInterceptor : Interceptor {
 
     fun setServerEndpoint(newHost: String, newPort: Int = Constants.DEFAULT_HTTP_PORT) {
         if (newHost.isNotBlank()) {
-            this.host = newHost.trim()
+            var h = newHost.trim()
+            if (h.equals("newtechnify", ignoreCase = true) || h.equals("newtechnify.local", ignoreCase = true)) {
+                h = Constants.DEFAULT_SERVER_HOST
+            }
+            this.host = h
             this.port = newPort
         }
     }
@@ -32,9 +36,14 @@ class DynamicHostInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         var request = chain.request()
         val currentUrl = request.url
+        val effectiveHost = if (host.equals("newtechnify", ignoreCase = true) || host.equals("newtechnify.local", ignoreCase = true)) {
+            Constants.DEFAULT_SERVER_HOST
+        } else {
+            host
+        }
         val newUrl = currentUrl.newBuilder()
             .scheme("http")
-            .host(host)
+            .host(effectiveHost)
             .port(port)
             .build()
         request = request.newBuilder().url(newUrl).build()
@@ -49,7 +58,25 @@ object ApiClient {
         .add(KotlinJsonAdapterFactory())
         .build()
 
+    val fallbackDns = object : okhttp3.Dns {
+        override fun lookup(hostname: String): List<java.net.InetAddress> {
+            if (hostname.equals("newtechnify", ignoreCase = true) || hostname.equals("newtechnify.local", ignoreCase = true)) {
+                try {
+                    return listOf(java.net.InetAddress.getByName(Constants.DEFAULT_SERVER_HOST))
+                } catch (_: Exception) {}
+            }
+            return try {
+                okhttp3.Dns.SYSTEM.lookup(hostname)
+            } catch (e: java.net.UnknownHostException) {
+                if (hostname.contains("newtechnify", ignoreCase = true)) {
+                    listOf(java.net.InetAddress.getByName(Constants.DEFAULT_SERVER_HOST))
+                } else throw e
+            }
+        }
+    }
+
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .dns(fallbackDns)
         .addInterceptor(hostInterceptor)
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC

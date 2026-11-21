@@ -11,6 +11,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.tvfilehub.core.common.Constants
+import com.tvfilehub.core.network.ApiClient
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -74,16 +77,13 @@ class MediaPlaybackManager(
 
     fun initializePlayer(): ExoPlayer {
         if (exoPlayer == null) {
-            val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(30000)
-                .setReadTimeoutMs(60000)
+            val okHttpDataSourceFactory = OkHttpDataSource.Factory(ApiClient.okHttpClient)
                 .setDefaultRequestProperties(mapOf(
                     "transferMode.dlna.org" to "Streaming",
                     "contentFeatures.dlna.org" to "DLNA.ORG_OP=11;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
                 ))
 
-            val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+            val dataSourceFactory = DefaultDataSource.Factory(context, okHttpDataSourceFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
             val loadControl = DefaultLoadControl.Builder()
@@ -241,8 +241,9 @@ class MediaPlaybackManager(
     }
 
     fun playMedia(mediaUrl: String, title: String, startPositionMs: Long = 0L) {
+        val sanitized = sanitizeMediaUrl(mediaUrl)
         val player = initializePlayer()
-        val mediaItem = MediaItem.fromUri(mediaUrl)
+        val mediaItem = MediaItem.fromUri(sanitized)
         player.setMediaItem(mediaItem)
         player.prepare()
         if (startPositionMs > 0L) {
@@ -251,10 +252,27 @@ class MediaPlaybackManager(
         player.playWhenReady = true
         _playbackState.value = _playbackState.value.copy(
             currentTitle = title,
-            mediaUrl = mediaUrl,
+            mediaUrl = sanitized,
             currentPositionMs = startPositionMs,
             isEnded = false
         )
+    }
+
+    private fun sanitizeMediaUrl(rawUrl: String): String {
+        var url = rawUrl.trim()
+        val defaultHost = Constants.DEFAULT_SERVER_HOST
+        if (url.contains("://newtechnify:", ignoreCase = true)) {
+            url = url.replace("://newtechnify:", "://$defaultHost:", ignoreCase = true)
+        } else if (url.contains("://newtechnify.local:", ignoreCase = true)) {
+            url = url.replace("://newtechnify.local:", "://$defaultHost:", ignoreCase = true)
+        }
+        if (!url.startsWith("http://", ignoreCase = true) &&
+            !url.startsWith("https://", ignoreCase = true) &&
+            !url.startsWith("content://", ignoreCase = true) &&
+            !url.startsWith("file://", ignoreCase = true)) {
+            url = "file://$url"
+        }
+        return url
     }
 
     fun togglePlayPause() {

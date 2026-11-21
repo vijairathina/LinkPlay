@@ -295,7 +295,13 @@ class CarMediaLibraryService : MediaLibraryService() {
 
     private fun sanitizeMediaUri(rawUrl: String): Uri {
         return try {
-            val trimmed = rawUrl.trim()
+            var trimmed = rawUrl.trim()
+            val defaultHost = com.tvfilehub.core.common.Constants.DEFAULT_SERVER_HOST
+            if (trimmed.contains("://newtechnify:", ignoreCase = true)) {
+                trimmed = trimmed.replace("://newtechnify:", "://$defaultHost:", ignoreCase = true)
+            } else if (trimmed.contains("://newtechnify.local:", ignoreCase = true)) {
+                trimmed = trimmed.replace("://newtechnify.local:", "://$defaultHost:", ignoreCase = true)
+            }
             if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
                 // Encode spaces in HTTP URLs to prevent IllegalArgumentException in DefaultHttpDataSource
                 val fixed = trimmed.replace(" ", "%20")

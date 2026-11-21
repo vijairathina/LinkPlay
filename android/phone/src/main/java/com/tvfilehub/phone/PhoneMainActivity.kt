@@ -1,6 +1,7 @@
 package com.tvfilehub.phone
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 class PhoneMainActivity : ComponentActivity() {
 
     private val requestedScreen = mutableStateOf<Screen?>(null)
+    private val processedMagnets = HashSet<String>()
 
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -47,18 +49,54 @@ class PhoneMainActivity : ComponentActivity() {
         val dataUri = intent?.data ?: return
         val dataString = dataUri.toString().trim()
         if (dataString.startsWith("magnet:", ignoreCase = true)) {
+            // Clear intent data immediately so screen rotation or app reopening never re-triggers the intent
+            try {
+                intent.data = null
+                intent.action = null
+                this.intent?.data = null
+                this.intent?.action = null
+            } catch (_: Exception) {}
+
+            if (!processedMagnets.add(dataString)) {
+                return
+            }
+
+            val magnetTitle = try {
+                dataUri.getQueryParameter("dn")?.takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            } ?: "Magnet Download"
+
+            val prefs = getSharedPreferences("tvfilehub_prefs", Context.MODE_PRIVATE)
+            val storageMode = prefs.getString(com.tvfilehub.core.common.Constants.PREF_KEY_STORAGE_MODE, com.tvfilehub.core.common.Constants.STORAGE_MODE_SERVER)
+            val isManualOffline = prefs.getBoolean("pref_manual_offline_mode", false)
+
             lifecycleScope.launch {
-                Toast.makeText(this@PhoneMainActivity, "Adding Magnet link to download list...", Toast.LENGTH_SHORT).show()
-                try {
-                    val result = PhoneApp.instance.torrentRepository.startTorrent(magnet = dataString)
-                    if (result is com.tvfilehub.core.common.AppResult.Success) {
-                        val title = result.data.filename ?: result.data.file ?: "Torrent Download"
-                        Toast.makeText(this@PhoneMainActivity, "✓ Magnet added: $title", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(this@PhoneMainActivity, "✓ Magnet download initiated", Toast.LENGTH_SHORT).show()
+                if (storageMode == com.tvfilehub.core.common.Constants.STORAGE_MODE_LOCAL || isManualOffline) {
+                    try {
+                        val localDir = com.tvfilehub.core.services.LocalMediaScanner.getLocalMoviesDirectory(this@PhoneMainActivity)
+                        val safeName = magnetTitle.replace(Regex("[^a-zA-Z0-9._ -]"), "_") + ".magnet"
+                        val magnetFile = java.io.File(localDir, safeName)
+                        magnetFile.writeText(dataString)
+                        Toast.makeText(this@PhoneMainActivity, "✓ Magnet saved locally: $magnetTitle", Toast.LENGTH_LONG).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(this@PhoneMainActivity, "✓ Magnet saved: $magnetTitle", Toast.LENGTH_SHORT).show()
                     }
-                } catch (e: Exception) {
-                    Toast.makeText(this@PhoneMainActivity, "Magnet added to download list", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this@PhoneMainActivity, "Adding Magnet to Server download list...", Toast.LENGTH_SHORT).show()
+                    try {
+                        val result = PhoneApp.instance.torrentRepository.startTorrent(magnet = dataString, downloadOnly = true)
+                        if (result is com.tvfilehub.core.common.AppResult.Success) {
+                            val serverTitle = result.data.filename ?: result.data.file ?: magnetTitle
+                            Toast.makeText(this@PhoneMainActivity, "✓ Added to Server download list: $serverTitle", Toast.LENGTH_LONG).show()
+                        } else if (result is com.tvfilehub.core.common.AppResult.Error) {
+                            Toast.makeText(this@PhoneMainActivity, "Server: ${result.message}", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(this@PhoneMainActivity, "✓ Magnet added to download list", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(this@PhoneMainActivity, "Error adding magnet: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 requestedScreen.value = Screen.Player
             }

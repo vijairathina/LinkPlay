@@ -293,6 +293,27 @@ def parse_torrent_files(torrent_path):
         return []
 
 
+def extract_magnet_name(magnet_uri):
+    """Extracts display name from magnet dn parameter or fallback xt hash."""
+    if not magnet_uri or not str(magnet_uri).startswith('magnet:'):
+        return None
+    try:
+        import urllib.parse
+        parsed = urllib.parse.urlparse(magnet_uri)
+        qs = urllib.parse.parse_qs(parsed.query)
+        dn = qs.get('dn', [])
+        if dn and dn[0]:
+            return urllib.parse.unquote_plus(dn[0]).strip()
+        xt = qs.get('xt', [])
+        if xt and xt[0]:
+            val = xt[0]
+            if 'btih:' in val:
+                return "Magnet_" + val.split('btih:')[-1][:12]
+    except Exception:
+        pass
+    return None
+
+
 def is_torrent_fully_downloaded(torrent_path_or_filename):
     """
     Checks whether all media files for a torrent are 100% completed on disk.
@@ -320,11 +341,7 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
             for root, _, disk_files in os.walk(DOWNLOADS_DIR):
                 if exp_name in disk_files:
                     fp = os.path.join(root, exp_name)
-                    if os.path.exists(fp + '.done') or os.path.getsize(fp) >= exp_size:
-                        try:
-                            with open(fp + '.done', 'w') as df: df.write('1')
-                            with open(os.path.join(DOWNLOADS_DIR, stem + '.done'), 'w') as df: df.write('1')
-                        except Exception: pass
+                    if os.path.exists(fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, exp_name + '.done')):
                         return True
         return False
 
@@ -336,7 +353,6 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
     found_count = 0
     for vf in video_files:
         v_name = vf['name']
-        v_len = vf.get('length', 0)
         found_fp = None
         for root, _, disk_files in os.walk(DOWNLOADS_DIR):
             if v_name in disk_files:
@@ -346,15 +362,9 @@ def is_torrent_fully_downloaded(torrent_path_or_filename):
             all_done = False
             break
 
-        actual_size = os.path.getsize(found_fp)
         has_marker = os.path.exists(found_fp + '.done') or os.path.exists(os.path.join(DOWNLOADS_DIR, v_name + '.done'))
-        if has_marker or (v_len > 0 and actual_size >= v_len):
+        if has_marker:
             found_count += 1
-            if not has_marker:
-                try:
-                    with open(found_fp + '.done', 'w') as df: df.write('1')
-                    ensure_mkv_cues(found_fp)
-                except Exception: pass
         else:
             all_done = False
             break
@@ -705,7 +715,13 @@ def clean_media_title(raw_name):
     """Cleans up raw torrent / movie filenames into readable display titles."""
     if not raw_name:
         return "Unknown"
-    t = re.sub(r'^www\.[a-zA-Z0-9-]+\.[a-zA-Z]+\s*-\s*', '', raw_name, flags=re.I)
+    str_name = str(raw_name).strip()
+    if str_name.startswith("magnet:"):
+        dn = extract_magnet_name(str_name)
+        if dn:
+            return clean_media_title(dn)
+        return "Magnet Stream"
+    t = re.sub(r'^www\.[a-zA-Z0-9-]+\.[a-zA-Z]+\s*-\s*', '', str_name, flags=re.I)
     t = re.sub(r'\.torrent$', '', t, flags=re.I)
     t = re.sub(r'\.mkv$', '', t, flags=re.I)
     t = re.sub(r'\.mp4$', '', t, flags=re.I)
@@ -770,7 +786,7 @@ class TorrentStreamManager:
     def enqueue_torrent(self, torrent_path_or_magnet, filename=None, high_priority=False):
         """Enqueues a torrent for background download. Runs independently of TV status."""
         with self.lock:
-            fname = filename or os.path.basename(torrent_path_or_magnet)
+            fname = filename or (extract_magnet_name(torrent_path_or_magnet) if str(torrent_path_or_magnet).startswith("magnet:") else os.path.basename(torrent_path_or_magnet))
             clean = clean_media_title(fname)
 
             # Check if video is ALREADY in DOWNLOADS_DIR with .done marker or full size
@@ -808,7 +824,7 @@ class TorrentStreamManager:
                     return True
 
             exp_size = 0
-            if os.path.exists(torrent_path_or_magnet):
+            if not str(torrent_path_or_magnet).startswith("magnet:") and os.path.exists(torrent_path_or_magnet):
                 _, exp_size = get_torrent_main_file_info(torrent_path_or_magnet)
 
             item = {
@@ -863,7 +879,11 @@ class TorrentStreamManager:
         Suspends any normal background download to allocate 100% bandwidth to video playback.
         """
         with self.lock:
-            clean_title = title or os.path.basename(torrent_path_or_magnet)
+            fname = title or (extract_magnet_name(torrent_path_or_magnet) if str(torrent_path_or_magnet).startswith("magnet:") else os.path.basename(torrent_path_or_magnet))
+            clean_title = clean_media_title(fname)
+
+            # Enqueue into queue so it is tracked in downloads dashboard and queue worker
+            self.enqueue_torrent(torrent_path_or_magnet, filename=fname, high_priority=True)
 
             # Check if specific episode is ALREADY 100% in DOWNLOADS_DIR
             if file_idx is not None and torrent_path_or_magnet and os.path.exists(torrent_path_or_magnet):
@@ -1037,6 +1057,10 @@ class TorrentStreamManager:
                     try:
                         st = json.loads(payload)
                         with self.lock:
+                            real_name = st.get("name")
+                            if real_name and not real_name.startswith("magnet:"):
+                                if not self.current_title or self.current_title in ("Magnet Stream", "Magnet Download"):
+                                    self.current_title = clean_media_title(real_name)
                             self.stats = {
                                 "name": st.get("name", self.current_title),
                                 "title": self.current_title,
@@ -1052,6 +1076,9 @@ class TorrentStreamManager:
                             # Sync to queue item
                             for item in self.queue:
                                 if self.current_torrent and (item["torrent_path"] == self.current_torrent or item["filename"] in self.current_torrent):
+                                    if real_name and not real_name.startswith("magnet:") and item["filename"] in ("Magnet Stream", "Magnet Download"):
+                                        item["filename"] = real_name
+                                        item["clean_title"] = clean_media_title(real_name)
                                     item["progress"] = self.stats["progress"]
                                     item["speed"] = self.stats["speed"]
                                     item["upload_speed"] = self.stats["upload_speed"]
@@ -1130,7 +1157,7 @@ class TorrentStreamManager:
 
     def start_background_download(self, torrent_path_or_magnet, title=None):
         """Public method to start background download via queue."""
-        fname = title or os.path.basename(torrent_path_or_magnet)
+        fname = title or (extract_magnet_name(torrent_path_or_magnet) if str(torrent_path_or_magnet).startswith("magnet:") else os.path.basename(torrent_path_or_magnet))
         return self.enqueue_torrent(torrent_path_or_magnet, filename=fname, high_priority=False)
 
     def _queue_worker_loop(self):
@@ -1356,6 +1383,10 @@ class TorrentStreamManager:
                     try:
                         st = json.loads(payload)
                         with self.lock:
+                            real_name = st.get("name")
+                            if real_name and not real_name.startswith("magnet:") and item["filename"] in ("Magnet Stream", "Magnet Download"):
+                                item["filename"] = real_name
+                                item["clean_title"] = clean_media_title(real_name)
                             item["progress"] = st.get("progress", item.get("progress", 0))
                             item["speed"] = st.get("downloadSpeed", "0 B/s")
                             item["upload_speed"] = st.get("uploadSpeed", "0 B/s")
@@ -1754,8 +1785,8 @@ class TorrentStreamManager:
             if self.process and self.process.poll() is None and self.current_torrent:
                 is_stream_incomplete = (self.stats.get("progress", 0) < 100) and not self.stats.get("completed", False)
                 if is_stream_incomplete:
-                    c_name = os.path.basename(self.current_torrent)
-                    eps = parse_torrent_files(self.current_torrent) if self.current_torrent else []
+                    c_name = self.current_title or extract_magnet_name(self.current_torrent) or os.path.basename(self.current_torrent)
+                    eps = parse_torrent_files(self.current_torrent) if (self.current_torrent and not self.current_torrent.startswith("magnet:")) else []
                     currently_downloading.append({
                         "id": "stream-" + hashlib.md5(c_name.encode()).hexdigest()[:8],
                         "name": c_name,
@@ -2327,18 +2358,22 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                     self.send_error(404, f'Torrent file not found for: {fname}')
                     return
             elif magnets:
+                raw_magnet = magnets[0]
+                magnet_dn = extract_magnet_name(raw_magnet)
+                magnet_title = magnet_dn or "Magnet Download"
                 if download_only:
-                    TORRENT_MANAGER.start_background_download(magnets[0], title="Magnet Download")
+                    TORRENT_MANAGER.start_background_download(raw_magnet, title=magnet_title)
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.end_headers()
-                    self.wfile.write(json.dumps({'status': 'background_started', 'downloadOnly': True}).encode('utf-8'))
+                    self.wfile.write(json.dumps({'status': 'background_started', 'filename': magnet_title, 'downloadOnly': True}).encode('utf-8'))
                     return
-                stream_url = TORRENT_MANAGER.start_torrent(magnets[0], title="Magnet Stream", file_idx=file_idx)
+                TORRENT_MANAGER.enqueue_torrent(raw_magnet, filename=magnet_title, high_priority=True)
+                stream_url = TORRENT_MANAGER.start_torrent(raw_magnet, title=magnet_title, file_idx=file_idx)
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(json.dumps({'status': 'started', 'streamUrl': stream_url, 'fileIdx': file_idx}).encode('utf-8'))
+                self.wfile.write(json.dumps({'status': 'started', 'streamUrl': stream_url, 'filename': magnet_title, 'fileIdx': file_idx}).encode('utf-8'))
                 return
             else:
                 self.send_error(400, 'Missing file or magnet parameter')
