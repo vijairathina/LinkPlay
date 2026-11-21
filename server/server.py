@@ -1736,6 +1736,7 @@ class TorrentStreamManager:
                             if is_done and f not in seen_names:
                                 seen_names.add(f)
                                 fsize = os.path.getsize(fp)
+                                fmtime = int(os.path.getmtime(fp))
                                 stream_url = f"http://{effective_host}/files/{urllib.parse.quote(f)}"
                                 available_movies.append({
                                     "id": "avail-" + hashlib.md5(f.encode()).hexdigest()[:8],
@@ -1743,6 +1744,8 @@ class TorrentStreamManager:
                                     "clean_title": clean_media_title(f),
                                     "size": fsize,
                                     "size_formatted": format_bytes(fsize),
+                                    "mtime": fmtime,
+                                    "timestamp": fmtime,
                                     "status": "Completed (Seeding Stopped)",
                                     "progress": 100,
                                     "speed": "0 B/s",
@@ -1761,6 +1764,7 @@ class TorrentStreamManager:
                         if os.path.isfile(fp):
                             seen_names.add(f)
                             fsize = os.path.getsize(fp)
+                            fmtime = int(os.path.getmtime(fp))
                             stream_url = f"http://{effective_host}/files/{urllib.parse.quote(f)}"
                             available_movies.append({
                                 "id": "avail-" + hashlib.md5(f.encode()).hexdigest()[:8],
@@ -1768,6 +1772,8 @@ class TorrentStreamManager:
                                 "clean_title": clean_media_title(f),
                                 "size": fsize,
                                 "size_formatted": format_bytes(fsize),
+                                "mtime": fmtime,
+                                "timestamp": fmtime,
                                 "status": "Completed (Direct Server Media)",
                                 "progress": 100,
                                 "speed": "0 B/s",
@@ -1776,7 +1782,8 @@ class TorrentStreamManager:
                                 "stream_url": stream_url
                             })
 
-            available_movies.sort(key=lambda m: m["clean_title"].lower())
+            # Default order: newest first (Recent)
+            available_movies.sort(key=lambda m: m.get("mtime", 0), reverse=True)
 
             # 2. Currently downloading & queued movies
             currently_downloading = []

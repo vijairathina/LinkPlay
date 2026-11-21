@@ -2,30 +2,36 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LinkPlay - Web Sender</title>
-    <!-- iOS / iPhone PWA Web Clip Support -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>LinkPlay - Web Sender &amp; Player</title>
+    <!-- Mobile PWA & Web Clip Support -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="LinkPlay">
     <link rel="apple-touch-icon" href="/icon.png">
     <style>
         :root {
-            --bg-dark: #0f0c13;
-            --bg-card: rgba(28, 22, 38, 0.85);
+            --bg-dark: #0a0812;
+            --bg-card: rgba(22, 18, 32, 0.92);
+            --bg-surface: rgba(255, 255, 255, 0.04);
             --primary: #7b2cbf;
             --cyan: #00f2fe;
+            --success: #10b981;
+            --danger: #ef4444;
             --text: #ffffff;
-            --text-muted: #9e97a9;
+            --text-muted: #94a3b8;
             --border: rgba(255, 255, 255, 0.1);
+            --border-hover: rgba(0, 242, 254, 0.4);
             --gradient: linear-gradient(135deg, #7b2cbf 0%, #00f2fe 100%);
+            --cyan-glow: 0 0 16px rgba(0, 242, 254, 0.35);
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
@@ -35,11 +41,12 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            padding: 20px;
+            justify-content: flex-start;
+            padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
             background-image: 
-                radial-gradient(circle at 10% 20%, rgba(123, 44, 191, 0.25) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(0, 242, 254, 0.18) 0%, transparent 40%);
+                radial-gradient(circle at 10% 10%, rgba(123, 44, 191, 0.3) 0%, transparent 45%),
+                radial-gradient(circle at 90% 90%, rgba(0, 242, 254, 0.2) 0%, transparent 45%);
+            background-attachment: fixed;
         }
 
         .container {
@@ -48,125 +55,346 @@
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 24px;
-            padding: 32px;
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-            backdrop-filter: blur(16px);
+            padding: 24px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            margin: 0 auto;
         }
 
-        .header {
-            text-align: center;
-            margin-bottom: 28px;
+        /* Top Nav Bar */
+        .nav-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 10px;
+            flex-wrap: wrap;
         }
 
-        .header h1 {
-            font-size: 26px;
-            font-weight: 700;
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .brand-badge h1 {
+            font-size: 22px;
+            font-weight: 800;
             background: var(--gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin-bottom: 8px;
+            letter-spacing: -0.5px;
         }
 
-        .header p {
+        .nav-dashboard-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background: linear-gradient(135deg, rgba(123, 44, 191, 0.25), rgba(0, 242, 254, 0.25));
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            border-radius: 999px;
+            color: var(--cyan);
+            font-weight: 700;
+            font-size: 13px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .nav-dashboard-link:hover, .nav-dashboard-link:active {
+            transform: translateY(-1px);
+            box-shadow: var(--cyan-glow);
+            border-color: var(--cyan);
+        }
+
+        /* Header Subtitle & Target Status */
+        .header-meta {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header-meta p {
             color: var(--text-muted);
-            font-size: 14px;
+            font-size: 13px;
+            margin-bottom: 10px;
         }
 
         .target-tv-badge {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 8px 16px;
-            background: rgba(16, 185, 129, 0.15);
-            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 6px 14px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
             border-radius: 20px;
             color: #10b981;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
-            margin-top: 12px;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
         }
 
         /* Drop Zone */
         .dropzone {
-            border: 2px dashed rgba(0, 242, 254, 0.4);
-            border-radius: 18px;
-            padding: 36px 20px;
+            border: 2px dashed rgba(0, 242, 254, 0.45);
+            border-radius: 20px;
+            padding: 30px 16px;
             text-align: center;
             cursor: pointer;
-            transition: all 0.2s ease;
-            background: rgba(0, 0, 0, 0.2);
-            margin-bottom: 24px;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            background: rgba(0, 0, 0, 0.25);
+            margin-bottom: 18px;
+            position: relative;
         }
 
-        .dropzone.dragover {
+        .dropzone.dragover, .dropzone:active {
             border-color: var(--cyan);
-            background: rgba(0, 242, 254, 0.08);
-            transform: scale(1.02);
+            background: rgba(0, 242, 254, 0.1);
+            transform: scale(0.99);
         }
 
         .dropzone-icon {
-            font-size: 48px;
-            margin-bottom: 12px;
+            font-size: 42px;
+            margin-bottom: 10px;
+            display: inline-block;
+            transition: transform 0.2s ease;
         }
 
-        .dropzone-text {
+        .dropzone:hover .dropzone-icon {
+            transform: scale(1.1);
+        }
+
+        .dropzone-title {
             font-size: 16px;
-            font-weight: 600;
+            font-weight: 700;
+            color: var(--text);
             margin-bottom: 6px;
         }
 
         .dropzone-subtext {
-            font-size: 13px;
+            font-size: 12px;
             color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .format-pills {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .format-pill {
+            padding: 3px 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         #file-input {
             display: none;
         }
 
+        /* Magnet Link Bar */
+        .magnet-section {
+            background: rgba(0, 0, 0, 0.22);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px;
+            margin-bottom: 20px;
+        }
+
+        .magnet-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--cyan);
+        }
+
+        .magnet-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .magnet-input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+            min-width: 0;
+        }
+
+        .magnet-input:focus {
+            border-color: var(--cyan);
+        }
+
+        .btn-paste {
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-magnet-submit {
+            padding: 10px 14px;
+            background: var(--gradient);
+            border: none;
+            border-radius: 10px;
+            color: #000;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        /* Queue Header */
+        .queue-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 4px;
+        }
+
+        .queue-summary {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .btn-clear-all {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .btn-clear-all:hover {
+            background: rgba(239, 68, 68, 0.1);
+        }
+
         /* Selected Files List */
         .file-list {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            max-height: 260px;
+            gap: 10px;
+            max-height: 240px;
             overflow-y: auto;
-            margin-bottom: 24px;
+            margin-bottom: 18px;
+            padding-right: 2px;
         }
 
         .file-card {
             background: rgba(255, 255, 255, 0.04);
             border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 14px 18px;
+            border-radius: 14px;
+            padding: 12px 14px;
             display: flex;
             flex-direction: column;
             gap: 8px;
+            transition: all 0.2s ease;
         }
 
         .file-card-top {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 14px;
+            gap: 8px;
+        }
+
+        .file-meta-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .file-icon {
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .file-details {
+            min-width: 0;
+            flex: 1;
         }
 
         .file-name {
             font-weight: 600;
+            font-size: 13px;
+            color: #f1f5f9;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            max-width: 75%;
+            display: block;
         }
 
         .file-size {
             color: var(--text-muted);
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        .btn-remove-file {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             font-size: 13px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+
+        .btn-remove-file:hover, .btn-remove-file:active {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            border-color: rgba(239, 68, 68, 0.4);
         }
 
         .progress-bar-bg {
             height: 6px;
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.08);
             border-radius: 3px;
             overflow: hidden;
         }
@@ -189,86 +417,380 @@
             font-size: 16px;
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 8px 24px rgba(0, 242, 254, 0.3);
-            transition: transform 0.2s ease, opacity 0.2s ease;
+            box-shadow: 0 8px 24px rgba(0, 242, 254, 0.25);
+            transition: transform 0.15s ease, opacity 0.15s ease;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
 
-        .btn-send:hover {
+        .btn-send:hover, .btn-send:active {
             transform: translateY(-2px);
             opacity: 0.95;
+            box-shadow: var(--cyan-glow);
         }
 
         .btn-send:disabled {
-            opacity: 0.5;
+            opacity: 0.4;
             cursor: not-allowed;
             transform: none;
+            box-shadow: none;
         }
 
-        .footer {
-            margin-top: 24px;
-            text-align: center;
+        /* Recent Server Media Section */
+        .media-section {
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+        }
+
+        .media-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .media-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .media-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .media-count-pill {
+            background: rgba(0, 242, 254, 0.12);
+            color: var(--cyan);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+        }
+
+        .sort-tabs-container {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .sort-pill-btn {
+            padding: 5px 12px;
             font-size: 12px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+            color: #94a3b8;
+            transition: all 0.2s ease;
+        }
+
+        .sort-pill-btn.active {
+            background: rgba(0, 242, 254, 0.18);
+            border-color: var(--cyan);
+            color: var(--cyan);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.25);
+        }
+
+        .server-media-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 280px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .server-movie-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 10px 12px;
+            gap: 8px;
+            transition: background 0.15s ease;
+        }
+
+        .server-movie-row:hover, .server-movie-row:active {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(0, 242, 254, 0.3);
+        }
+
+        .server-movie-text {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .server-movie-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f8fafc;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .server-movie-sub {
+            font-size: 11px;
             color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .btn-play-stream {
+            padding: 6px 12px;
+            background: rgba(0, 242, 254, 0.15);
+            border: 1px solid var(--cyan);
+            border-radius: 8px;
+            color: var(--cyan);
+            font-size: 12px;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-play-stream:hover, .btn-play-stream:active {
+            background: var(--cyan);
+            color: #000;
+        }
+
+        .toast-box {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid var(--cyan);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), var(--cyan-glow);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            max-width: 90vw;
+            text-align: center;
+        }
+
+        .toast-box.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Mobile Breakpoint Optimizations */
+        @media (max-width: 600px) {
+            body {
+                padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+                justify-content: flex-start;
+            }
+            .container {
+                padding: 18px 14px;
+                border-radius: 20px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            }
+            .nav-bar {
+                margin-bottom: 14px;
+            }
+            .brand-badge h1 {
+                font-size: 20px;
+            }
+            .nav-dashboard-link {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+            .dropzone {
+                padding: 22px 12px;
+                border-radius: 16px;
+                margin-bottom: 14px;
+            }
+            .dropzone-icon {
+                font-size: 36px;
+                margin-bottom: 6px;
+            }
+            .dropzone-title {
+                font-size: 15px;
+            }
+            .dropzone-subtext {
+                font-size: 11px;
+                margin-bottom: 8px;
+            }
+            .magnet-section {
+                padding: 12px;
+                border-radius: 14px;
+                margin-bottom: 16px;
+            }
+            .magnet-input {
+                font-size: 12px;
+                padding: 8px 10px;
+            }
+            .btn-paste, .btn-magnet-submit {
+                font-size: 12px;
+                padding: 8px 10px;
+            }
+            .btn-send {
+                padding: 14px;
+                font-size: 15px;
+                border-radius: 12px;
+                margin-bottom: 20px;
+            }
+            .media-section-header {
+                flex-direction: row;
+                gap: 8px;
+            }
+            .sort-tabs-container {
+                gap: 4px;
+            }
+            .sort-pill-btn {
+                padding: 4px 10px;
+                font-size: 11px;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- Dashboard Navigation Switcher -->
-        <div style="display:flex; justify-content:center; margin-bottom: 20px;">
-            <a href="/downloads" style="
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                padding: 10px 22px;
-                background: linear-gradient(135deg, rgba(123, 44, 191, 0.35), rgba(0, 242, 254, 0.35));
-                border: 1px solid rgba(0, 242, 254, 0.5);
-                border-radius: 999px;
-                color: #00f2fe;
-                font-weight: 700;
-                font-size: 14px;
-                text-decoration: none;
-                box-shadow: 0 4px 16px rgba(0, 242, 254, 0.2);
-                transition: transform 0.2s ease;
-            ">
-                <span>⚡</span>
-                <span>Torrent Download Management Dashboard →</span>
+        <!-- Top App Navigation -->
+        <div class="nav-bar">
+            <a href="/" class="brand-badge">
+                <h1>LinkPlay</h1>
+            </a>
+            <a href="/downloads" class="nav-dashboard-link">
+                <span>🎬</span>
+                <span>Library &amp; Player →</span>
             </a>
         </div>
 
-        <div class="header">
-            <h1>LinkPlay</h1>
-            <p>Send videos, audio, images &amp; files to Samsung Smart TV</p>
+        <div class="header-meta">
+            <p>Send videos, audio &amp; files wirelessly to Samsung TV &amp; Server</p>
             <div class="target-tv-badge">
-                <span>●</span>
+                <span class="status-dot"></span>
                 <span id="target-tv-text">Target: Samsung TV (Detecting...)</span>
             </div>
         </div>
 
+        <!-- Touch-Friendly Upload Dropzone -->
         <div class="dropzone" id="dropzone">
             <div class="dropzone-icon">📤</div>
-            <div class="dropzone-text">Tap to Select Files or Drag &amp; Drop</div>
-            <div class="dropzone-subtext">Supports Multiple Files (Videos, Audios, Photos, Subtitles)</div>
-            <input type="file" id="file-input" multiple>
+            <div class="dropzone-title">Tap to Select Files or Drag &amp; Drop</div>
+            <div class="dropzone-subtext">Supports Videos, Audio, Subtitles, Torrents, &amp; Photos</div>
+            <div class="format-pills">
+                <span class="format-pill">🎬 MKV</span>
+                <span class="format-pill">🎥 MP4</span>
+                <span class="format-pill">🎵 MP3</span>
+                <span class="format-pill">⚡ Torrent</span>
+                <span class="format-pill">📝 SRT</span>
+            </div>
+            <input type="file" id="file-input" multiple accept="*/*">
         </div>
 
-        <div class="file-list" id="file-list"></div>
-
-        <button class="btn-send" id="btn-send" disabled>Select Files to Send</button>
-
-        <div class="footer">
-            Local Wi-Fi Peer Transfer • Fast &amp; Secure
+        <!-- Magnet Link Fast Input for Mobile -->
+        <div class="magnet-section">
+            <div class="magnet-header">
+                <span>⚡ Direct Magnet Link Downloader</span>
+            </div>
+            <form id="sender-magnet-form">
+                <div class="magnet-input-row">
+                    <input type="text" class="magnet-input" id="sender-magnet-input" placeholder="Paste magnet:?xt=... link here" required>
+                    <button type="button" class="btn-paste" id="btn-paste-magnet" title="Paste link from clipboard">📋 Paste</button>
+                    <button type="submit" class="btn-magnet-submit" id="btn-submit-magnet">⚡ Start</button>
+                </div>
+            </form>
         </div>
+
+        <!-- Selected Files Queue -->
+        <div id="queue-container" style="display: none;">
+            <div class="queue-header-bar">
+                <span class="queue-summary" id="queue-summary">0 files selected</span>
+                <button type="button" class="btn-clear-all" id="btn-clear-all">Clear All</button>
+            </div>
+            <div class="file-list" id="file-list"></div>
+        </div>
+
+        <!-- Primary Action Button -->
+        <button class="btn-send" id="btn-send" disabled>
+            <span>📤</span>
+            <span id="btn-send-text">Select Files to Send</span>
+        </button>
+
+        <!-- Server Media Library Section with Recent and A-Z Sorting -->
+        <div class="media-section">
+            <div class="media-section-header">
+                <div class="media-title-wrap">
+                    <span style="font-size: 16px;">🎬</span>
+                    <span class="media-title">Server Media Library</span>
+                    <span class="media-count-pill" id="media-count-pill">0</span>
+                </div>
+                <!-- Prominent Sorting Options: Recent & A-Z -->
+                <div class="sort-tabs-container">
+                    <button type="button" class="sort-pill-btn active" id="btn-sort-recent" onclick="changeSortOrder('recent')">🕒 Recent</button>
+                    <button type="button" class="sort-pill-btn" id="btn-sort-az" onclick="changeSortOrder('az')">🔤 A-Z</button>
+                </div>
+            </div>
+
+            <div class="server-media-list" id="server-media-list">
+                <div style="text-align: center; padding: 24px 0; color: var(--text-muted); font-size: 13px;">
+                    Loading server media...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="toast-box" id="toast-box">
+        <span id="toast-icon">✓</span>
+        <span id="toast-msg">Notification</span>
     </div>
 
     <script>
         const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('file-input');
         const fileList = document.getElementById('file-list');
+        const queueContainer = document.getElementById('queue-container');
+        const queueSummary = document.getElementById('queue-summary');
         const btnSend = document.getElementById('btn-send');
+        const btnSendText = document.getElementById('btn-send-text');
+        const btnClearAll = document.getElementById('btn-clear-all');
+        const toastBox = document.getElementById('toast-box');
+        const toastMsg = document.getElementById('toast-msg');
+        const toastIcon = document.getElementById('toast-icon');
 
         let selectedFiles = [];
+        let serverMedia = [];
+        let currentSortOrder = 'recent';
+        try {
+            const saved = localStorage.getItem('linkplay_sort_order');
+            if (saved === 'az' || saved === 'recent') currentSortOrder = saved;
+        } catch(e) {}
 
+        function showToast(msg, icon = '✓') {
+            toastMsg.textContent = msg;
+            toastIcon.textContent = icon;
+            toastBox.classList.add('show');
+            setTimeout(() => toastBox.classList.remove('show'), 3500);
+        }
+
+        // Dropzone interactions
         dropzone.addEventListener('click', () => fileInput.click());
 
         dropzone.addEventListener('dragover', (e) => {
@@ -283,7 +805,7 @@
         dropzone.addEventListener('drop', (e) => {
             e.preventDefault();
             dropzone.classList.remove('dragover');
-            if (e.dataTransfer.files.length > 0) {
+            if (e.dataTransfer && e.dataTransfer.files.length > 0) {
                 addFiles(Array.from(e.dataTransfer.files));
             }
         });
@@ -301,18 +823,44 @@
                 }
             });
             renderFiles();
+            fileInput.value = ''; // Reset so same file can be picked again if removed
+        }
+
+        function removeFile(index) {
+            selectedFiles.splice(index, 1);
+            renderFiles();
+        }
+
+        btnClearAll.addEventListener('click', () => {
+            selectedFiles = [];
+            renderFiles();
+        });
+
+        function getFileIcon(name) {
+            const ext = (name.split('.').pop() || '').toLowerCase();
+            if (['mp4', 'mkv', 'avi', 'mov', 'webm', 'ts', 'flv'].includes(ext)) return '🎥';
+            if (['mp3', 'aac', 'flac', 'wav', 'ogg', 'm4a'].includes(ext)) return '🎵';
+            if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return '🖼';
+            if (['torrent'].includes(ext)) return '⚡';
+            if (['srt', 'vtt'].includes(ext)) return '📝';
+            return '📄';
         }
 
         function renderFiles() {
             fileList.innerHTML = '';
             if (selectedFiles.length === 0) {
+                queueContainer.style.display = 'none';
                 btnSend.disabled = true;
-                btnSend.textContent = 'Select Files to Send';
+                btnSendText.textContent = 'Select Files to Send';
                 return;
             }
 
+            queueContainer.style.display = 'block';
             btnSend.disabled = false;
-            btnSend.textContent = `Send ${selectedFiles.length} ${selectedFiles.length === 1 ? 'File' : 'Files'} to Samsung TV`;
+            
+            const totalBytes = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+            queueSummary.textContent = `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected (${formatBytes(totalBytes)})`;
+            btnSendText.textContent = `Send ${selectedFiles.length} ${selectedFiles.length === 1 ? 'File' : 'Files'} to Samsung TV`;
 
             selectedFiles.forEach((file, index) => {
                 const card = document.createElement('div');
@@ -320,8 +868,14 @@
                 card.id = `file-card-${index}`;
                 card.innerHTML = `
                     <div class="file-card-top">
-                        <span class="file-name" title="${file.name}">${file.name}</span>
-                        <span class="file-size">${formatBytes(file.size)}</span>
+                        <div class="file-meta-wrap">
+                            <span class="file-icon">${getFileIcon(file.name)}</span>
+                            <div class="file-details">
+                                <span class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+                                <span class="file-size">${formatBytes(file.size)}</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-remove-file" onclick="removeFile(${index})" title="Remove file">✕</button>
                     </div>
                     <div class="progress-bar-bg">
                         <div class="progress-bar-fill" id="progress-${index}"></div>
@@ -331,23 +885,31 @@
             });
         }
 
+        // Sequential Upload Handler
         btnSend.addEventListener('click', async () => {
             if (selectedFiles.length === 0) return;
 
             btnSend.disabled = true;
-            btnSend.textContent = 'Sending to TV...';
+            const total = selectedFiles.length;
 
-            for (let i = 0; i < selectedFiles.length; i++) {
+            for (let i = 0; i < total; i++) {
                 const file = selectedFiles[i];
+                btnSendText.textContent = `Uploading ${i + 1} of ${total}: ${file.name.slice(0, 20)}...`;
                 const progressBar = document.getElementById(`progress-${i}`);
-                await uploadFile(file, progressBar);
+                try {
+                    await uploadFile(file, progressBar);
+                } catch (err) {
+                    showToast(`Error uploading ${file.name}: ${err.message}`, '✕');
+                }
             }
 
-            btnSend.textContent = 'All Files Transferred Successfully! ✓';
+            btnSendText.textContent = 'All Files Transferred Successfully! ✓';
+            showToast('Files sent to Samsung TV and saved on Server! ✓');
             setTimeout(() => {
                 selectedFiles = [];
                 renderFiles();
-            }, 3000);
+                fetchServerMedia();
+            }, 2500);
         });
 
         function uploadFile(file, progressBar) {
@@ -368,22 +930,163 @@
                         if (progressBar) progressBar.style.width = '100%';
                         resolve(xhr.responseText);
                     } else {
-                        reject(new Error('Upload failed with status ' + xhr.status));
+                        reject(new Error('Upload failed (HTTP ' + xhr.status + ')'));
                     }
                 });
 
-                xhr.addEventListener('error', () => reject(new Error('Network error')));
+                xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
                 xhr.open('POST', '/upload', true);
                 xhr.send(formData);
             });
         }
 
+        // Magnet paste from clipboard
+        const btnPasteMagnet = document.getElementById('btn-paste-magnet');
+        const inputMagnet = document.getElementById('sender-magnet-input');
+        if (btnPasteMagnet && inputMagnet) {
+            btnPasteMagnet.addEventListener('click', async () => {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.readText) {
+                        const text = await navigator.clipboard.readText();
+                        if (text && text.trim().startsWith('magnet:')) {
+                            inputMagnet.value = text.trim();
+                            showToast('Magnet link pasted from clipboard!');
+                            return;
+                        }
+                    }
+                } catch (e) {}
+                inputMagnet.focus();
+                inputMagnet.select();
+            });
+        }
+
+        // Magnet form submission
+        document.getElementById('sender-magnet-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = inputMagnet.value.trim();
+            if (!val) return;
+
+            showToast('Enqueuing magnet link on Server...', '⏳');
+            fetch(`/start_torrent?magnet=${encodeURIComponent(val)}&downloadOnly=true`)
+                .then(r => r.json())
+                .then(data => {
+                    inputMagnet.value = '';
+                    const title = data.filename || 'Magnet';
+                    showToast(`✓ Magnet enqueued: ${title}`);
+                    fetchServerMedia();
+                })
+                .catch(err => {
+                    showToast('Failed to enqueue magnet on Server', '✕');
+                });
+        });
+
+        // Server Media Library & Sorting
+        function changeSortOrder(order) {
+            currentSortOrder = order;
+            try { localStorage.setItem('linkplay_sort_order', order); } catch(e) {}
+            updateSortPillsUI();
+            renderServerMedia();
+        }
+
+        function updateSortPillsUI() {
+            const btnRecent = document.getElementById('btn-sort-recent');
+            const btnAz = document.getElementById('btn-sort-az');
+            if (btnRecent && btnAz) {
+                if (currentSortOrder === 'recent') {
+                    btnRecent.classList.add('active');
+                    btnAz.classList.remove('active');
+                } else {
+                    btnAz.classList.add('active');
+                    btnRecent.classList.remove('active');
+                }
+            }
+        }
+
+        function renderServerMedia() {
+            const container = document.getElementById('server-media-list');
+            const countPill = document.getElementById('media-count-pill');
+            if (!container) return;
+
+            countPill.textContent = serverMedia.length;
+
+            if (serverMedia.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 20px 0; color: var(--text-muted); font-size: 13px;">
+                        No completed movies found on Server yet.
+                    </div>
+                `;
+                return;
+            }
+
+            let sorted = serverMedia.slice();
+            if (currentSortOrder === 'az') {
+                sorted.sort((a, b) => {
+                    const titleA = (a.clean_title || a.name || '').toLowerCase();
+                    const titleB = (b.clean_title || b.name || '').toLowerCase();
+                    return titleA.localeCompare(titleB);
+                });
+            } else {
+                // Recent: Sort by mtime / timestamp descending (newest first)
+                sorted.sort((a, b) => {
+                    const timeA = a.mtime || a.timestamp || 0;
+                    const timeB = b.mtime || b.timestamp || 0;
+                    if (timeB !== timeA) return timeB - timeA;
+                    const titleA = (a.clean_title || a.name || '').toLowerCase();
+                    const titleB = (b.clean_title || b.name || '').toLowerCase();
+                    return titleA.localeCompare(titleB);
+                });
+            }
+
+            let html = '';
+            sorted.forEach(m => {
+                const titleStr = m.clean_title || m.name;
+                const sizeStr = m.size_formatted || formatBytes(m.size || 0);
+                const streamUrl = m.stream_url || `/files/${encodeURIComponent(m.name)}`;
+                html += `
+                    <div class="server-movie-row">
+                        <div class="server-movie-text">
+                            <div class="server-movie-title" title="${escapeHtml(titleStr)}">${escapeHtml(titleStr)}</div>
+                            <div class="server-movie-sub">💾 ${sizeStr} • Completed on Server</div>
+                        </div>
+                        <a href="${streamUrl}" class="btn-play-stream" target="_blank" title="Stream in browser or player">
+                            <span>▶</span>
+                            <span>Play</span>
+                        </a>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function fetchServerMedia() {
+            fetch('/api/downloads')
+                .then(r => r.json())
+                .then(data => {
+                    if (data && Array.isArray(data.available_movies)) {
+                        serverMedia = data.available_movies;
+                        renderServerMedia();
+                    }
+                })
+                .catch(() => {});
+        }
+
         function formatBytes(bytes) {
             if (!bytes || bytes <= 0) return '0 B';
             const k = 1024;
-            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
             const i = Math.floor(Math.log(bytes) / Math.log(k));
             return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
 
         function updateStorageTarget() {
@@ -397,8 +1100,13 @@
                 })
                 .catch(() => {});
         }
+
+        // Initialize on load
         updateStorageTarget();
         setInterval(updateStorageTarget, 4000);
+        updateSortPillsUI();
+        fetchServerMedia();
+        setInterval(fetchServerMedia, 4000);
     </script>
 </body>
 </html>

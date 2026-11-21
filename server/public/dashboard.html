@@ -1948,28 +1948,41 @@
         }
 
         let dashboardSortOrder = 'recent';
+        try {
+            const savedSort = localStorage.getItem('linkplay_sort_order');
+            if (savedSort === 'az' || savedSort === 'recent') dashboardSortOrder = savedSort;
+        } catch(e) {}
 
-        function setDashboardSort(order) {
-            dashboardSortOrder = order;
+        function updateSortButtonsUI() {
             const btnRecent = document.getElementById('btn-dash-sort-recent');
             const btnAz = document.getElementById('btn-dash-sort-az');
             if (btnRecent && btnAz) {
-                if (order === 'recent') {
+                if (dashboardSortOrder === 'recent') {
                     btnRecent.style.background = 'rgba(0,242,254,0.2)';
                     btnRecent.style.borderColor = 'var(--primary-cyan)';
                     btnRecent.style.color = '#00f2fe';
+                    btnRecent.style.boxShadow = '0 0 10px rgba(0, 242, 254, 0.3)';
                     btnAz.style.background = 'rgba(255,255,255,0.06)';
                     btnAz.style.borderColor = 'rgba(255,255,255,0.15)';
                     btnAz.style.color = '#94a3b8';
+                    btnAz.style.boxShadow = 'none';
                 } else {
                     btnAz.style.background = 'rgba(0,242,254,0.2)';
                     btnAz.style.borderColor = 'var(--primary-cyan)';
                     btnAz.style.color = '#00f2fe';
+                    btnAz.style.boxShadow = '0 0 10px rgba(0, 242, 254, 0.3)';
                     btnRecent.style.background = 'rgba(255,255,255,0.06)';
                     btnRecent.style.borderColor = 'rgba(255,255,255,0.15)';
                     btnRecent.style.color = '#94a3b8';
+                    btnRecent.style.boxShadow = 'none';
                 }
             }
+        }
+
+        function setDashboardSort(order) {
+            dashboardSortOrder = order;
+            try { localStorage.setItem('linkplay_sort_order', order); } catch(e) {}
+            updateSortButtonsUI();
             if (lastDashboardData && lastDashboardData.available_movies) {
                 renderAvailableList(lastDashboardData.available_movies);
             }
@@ -1995,6 +2008,16 @@
             let displayMovies = (movies || []).slice();
             if (dashboardSortOrder === 'az') {
                 displayMovies.sort((a, b) => {
+                    const titleA = (a.clean_title || a.cleanTitle || a.name || '').toLowerCase();
+                    const titleB = (b.clean_title || b.cleanTitle || b.name || '').toLowerCase();
+                    return titleA.localeCompare(titleB);
+                });
+            } else {
+                // Recent: Sort by mtime / timestamp descending (newest first)
+                displayMovies.sort((a, b) => {
+                    const timeA = a.mtime || a.timestamp || 0;
+                    const timeB = b.mtime || b.timestamp || 0;
+                    if (timeB !== timeA) return timeB - timeA;
                     const titleA = (a.clean_title || a.cleanTitle || a.name || '').toLowerCase();
                     const titleB = (b.clean_title || b.cleanTitle || b.name || '').toLowerCase();
                     return titleA.localeCompare(titleB);
@@ -2178,7 +2201,8 @@
 
         document.getElementById('btn-manual-refresh').addEventListener('click', fetchDashboard);
 
-        // Auto poll every 1.5 seconds
+        // Initialize sort button UI and auto poll every 1.5 seconds
+        updateSortButtonsUI();
         fetchDashboard();
         setInterval(fetchDashboard, 1500);
     </script>
