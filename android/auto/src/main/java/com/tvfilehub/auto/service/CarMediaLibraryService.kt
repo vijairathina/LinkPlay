@@ -1,5 +1,7 @@
 package com.tvfilehub.auto.service
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
@@ -34,6 +36,7 @@ class CarMediaLibraryService : MediaLibraryService() {
     private var player: ExoPlayer? = null
     private var mediaLibrarySession: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var cachedMediaItems: List<MediaItem> = emptyList()
 
     override fun onCreate() {
         super.onCreate()
@@ -69,18 +72,8 @@ class CarMediaLibraryService : MediaLibraryService() {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        // 4. Disable video renderer for Android Auto!
-        // Automotive head units are strictly audio-only. Decoding 1080p/4K video frames without a Surface
-        // causes DecoderInitializationException or hangs ExoPlayer waiting for a display surface.
-        val trackSelector = DefaultTrackSelector(this).apply {
-            setParameters(
-                buildUponParameters()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
-            )
-        }
-
+        // 4. Full Video + Audio ExoPlayer Configuration for Android Auto & In-Car Screens
         val exo = ExoPlayer.Builder(this)
-            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
@@ -88,6 +81,7 @@ class CarMediaLibraryService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(10000)
             .setSeekForwardIncrementMs(10000)
+            .setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
             .build()
 
         exo.addListener(object : Player.Listener {
@@ -108,6 +102,7 @@ class CarMediaLibraryService : MediaLibraryService() {
         })
 
         player = exo
+        activePlayer = exo
 
         // 4. MediaLibrarySession Callback
         val callback = object : MediaLibrarySession.Callback {
@@ -194,7 +189,8 @@ class CarMediaLibraryService : MediaLibraryService() {
                             null
                         )
                         else -> {
-                            val item = buildPlayableItem(mediaId, "Media Item", "LinkPlay")
+                            val cached = cachedMediaItems.find { it.mediaId == mediaId }
+                            val item = cached ?: buildPlayableItem(mediaId, "Video", "LinkPlay Video")
                             LibraryResult.ofItem(item, null)
                         }
                     }
@@ -215,12 +211,12 @@ class CarMediaLibraryService : MediaLibraryService() {
 
                     if (resolved.size == 1) {
                         val singleUri = resolved[0].localConfiguration?.uri?.toString() ?: resolved[0].mediaId
-                        val allMovies = fetchCompletedMediaItems()
-                        val found = allMovies.indexOfFirst {
+                        val existingCache = cachedMediaItems
+                        val found = existingCache.indexOfFirst {
                             it.localConfiguration?.uri?.toString() == singleUri || it.mediaId == singleUri
                         }
                         if (found >= 0) {
-                            finalItems = allMovies.toMutableList()
+                            finalItems = existingCache.toMutableList()
                             finalIdx = found
                         }
                     }
@@ -276,8 +272,21 @@ class CarMediaLibraryService : MediaLibraryService() {
             }
         }
 
-        mediaLibrarySession = MediaLibrarySession.Builder(this, player!!, callback)
-            .build()
+        val sessionActivityIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionActivityPendingIntent = sessionActivityIntent?.let {
+            PendingIntent.getActivity(
+                this,
+                0,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        mediaLibrarySession = MediaLibrarySession.Builder(this, player!!, callback).apply {
+            sessionActivityPendingIntent?.let { setSessionActivity(it) }
+        }.build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
@@ -336,7 +345,7 @@ class CarMediaLibraryService : MediaLibraryService() {
                     item.mediaMetadata.buildUpon()
                         .setIsBrowsable(false)
                         .setIsPlayable(true)
-                        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
                         .build()
                 )
                 .build()
@@ -346,7 +355,7 @@ class CarMediaLibraryService : MediaLibraryService() {
     private fun fetchLocalMediaItems(): List<MediaItem> {
         return try {
             val localItems = LocalMediaScanner.scanAllMedia(applicationContext)
-            localItems.map { item ->
+            val mapped = localItems.map { item ->
                 val playUrl = if (item.effectivePlayUrl.startsWith("file://") ||
                     item.effectivePlayUrl.startsWith("http://") ||
                     item.effectivePlayUrl.startsWith("content://")) {
@@ -360,6 +369,8 @@ class CarMediaLibraryService : MediaLibraryService() {
                     subtitle = "${item.sizeFormatted} • ${item.priorityBadge}"
                 )
             }
+            cachedMediaItems = mapped
+            mapped
         } catch (e: Exception) {
             Log.w(TAG, "Error fetching local media items: ${e.message}")
             emptyList()
@@ -401,6 +412,7 @@ class CarMediaLibraryService : MediaLibraryService() {
             if (serverItems.isNullOrEmpty()) {
                 fetchLocalMediaItems()
             } else {
+                cachedMediaItems = serverItems
                 serverItems
             }
         } catch (e: Exception) {
@@ -452,7 +464,12 @@ class CarMediaLibraryService : MediaLibraryService() {
             .build()
     }
 
-    private fun buildPlayableItem(id: String, title: String, subtitle: String): MediaItem {
+    private fun buildPlayableItem(
+        id: String,
+        title: String,
+        subtitle: String,
+        artworkUri: Uri? = null
+    ): MediaItem {
         val uri = sanitizeMediaUri(id)
         return MediaItem.Builder()
             .setMediaId(id)
@@ -467,20 +484,25 @@ class CarMediaLibraryService : MediaLibraryService() {
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setTitle(title)
-                    .setArtist("LinkPlay")
+                    .setArtist("LinkPlay Video")
                     .setSubtitle(subtitle)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setArtworkUri(artworkUri)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
                     .build()
             )
             .build()
     }
 
     override fun onDestroy() {
+        if (activePlayer == player) {
+            activePlayer = null
+        }
         mediaLibrarySession?.run {
             player.release()
             release()
             mediaLibrarySession = null
         }
+        player = null
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -491,6 +513,9 @@ class CarMediaLibraryService : MediaLibraryService() {
         const val CATEGORY_LOCAL = "category_local"
         const val CATEGORY_COMPLETED = "category_completed"
         const val CATEGORY_CONTINUE = "category_continue"
+
+        var activePlayer: ExoPlayer? = null
+            internal set
     }
 }
 

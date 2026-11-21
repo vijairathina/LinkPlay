@@ -76,13 +76,13 @@ class CarMediaScreen(carContext: CarContext) : Screen(carContext) {
                     .build()
             )
         } else {
-            mediaItems.take(20).forEach { item ->
+            mediaItems.take(50).forEach { item ->
                 listBuilder.addItem(
                     Row.Builder()
                         .setTitle(item.cleanTitle)
-                        .addText("${item.sizeFormatted} • In-Car Audio Playback")
+                        .addText("${item.sizeFormatted} • Play Video on Car Screen")
                         .setOnClickListener {
-                            playItem(item)
+                            screenManager.push(CarVideoPlayerScreen(carContext, item, mediaItems))
                         }
                         .build()
                 )
