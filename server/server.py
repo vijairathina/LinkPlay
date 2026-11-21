@@ -35,7 +35,9 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 os.makedirs(PUBLIC_DIR, exist_ok=True)
 os.makedirs(DOWNLOADS_DIR, exist_ok=True)
 
-CURRENT_STORAGE_TARGET = "USB Drive"
+CURRENT_STORAGE_TARGET = "Server Storage"
+MEDIA_TRACKS_CACHE = {}
+
 
 def format_bytes(bytes_num):
     if not bytes_num or bytes_num <= 0:
@@ -655,60 +657,167 @@ LANG_NAME_MAP = {
     'mar': 'Marathi', 'mr': 'Marathi'
 }
 
-def get_media_audio_tracks(filename_or_path):
-    """Detects embedded audio language tracks from MKV / MP4 container headers."""
+def get_media_details(filename_or_path):
+    """
+    Extracts deep metadata using ffprobe: duration, video codec, and all audio streams
+    with language codes, display names, codecs, and stream indices.
+    Caches results in memory for high performance.
+    """
     filepath = find_media_file(filename_or_path)
     if not filepath or not os.path.exists(filepath):
-        clean = os.path.basename(filename_or_path)
+        tracks = get_media_audio_tracks_fallback(filename_or_path)
+        return {
+            "duration": 0.0,
+            "duration_formatted": "Full Length",
+            "video_codec": "h264",
+            "audio_tracks": tracks
+        }
+
+    try:
+        mtime = int(os.path.getmtime(filepath))
+        fsize = os.path.getsize(filepath)
+        cache_key = f"{filepath}_{mtime}_{fsize}"
+        if cache_key in MEDIA_TRACKS_CACHE:
+            return MEDIA_TRACKS_CACHE[cache_key]
+    except Exception:
+        cache_key = str(filepath)
+
+    tracks = []
+    duration = 0.0
+    vcodec = 'h264'
+    vcodec_set = False
+
+    ffprobe_bin = shutil.which('ffprobe')
+    if ffprobe_bin:
+        try:
+            cmd = [
+                ffprobe_bin, '-v', 'error',
+                '-show_entries', 'stream=index,codec_name,codec_type:stream_tags=language,title:format=duration',
+                '-of', 'json', filepath
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
+            if res.returncode == 0 and res.stdout:
+                data = json.loads(res.stdout)
+                fmt = data.get('format', {})
+                try:
+                    duration = float(fmt.get('duration', 0.0))
+                except Exception:
+                    duration = 0.0
+
+                streams = data.get('streams', [])
+                audio_idx = 0
+                for s in streams:
+                    stype = s.get('codec_type')
+                    if stype == 'video' and not vcodec_set:
+                        vcodec = s.get('codec_name', 'h264')
+                        vcodec_set = True
+                    elif stype == 'audio':
+                        cname = (s.get('codec_name') or 'aac').lower()
+                        tags = s.get('tags', {})
+                        lang_code = (tags.get('language') or 'und').strip().lower()
+                        stream_title = (tags.get('title') or '').strip()
+
+                        # Human friendly language name
+                        lang_name = LANG_NAME_MAP.get(lang_code, lang_code.upper() if lang_code != 'und' else 'Main Audio')
+                        if lang_name == 'UND':
+                            lang_name = 'Main Audio'
+
+                        # Build display title e.g. "Tamil (DD+ 5.1)" or "Telugu (AAC 2.0)"
+                        codec_display = cname.upper()
+                        if 'eac3' in cname: codec_display = 'DD+'
+                        elif 'ac3' in cname: codec_display = 'DD'
+                        elif 'dts' in cname: codec_display = 'DTS'
+
+                        display_name = f"{lang_name}"
+                        if '5.1' in stream_title or 'ATMOS' in stream_title.upper() or '640' in stream_title:
+                            display_name += f" ({codec_display} 5.1)"
+                        elif '2.0' in stream_title or 'stereo' in stream_title.lower() or cname == 'aac':
+                            display_name += f" ({codec_display} 2.0)"
+                        else:
+                            display_name += f" ({codec_display})"
+
+                        tracks.append({
+                            'index': audio_idx,
+                            'stream_idx': s.get('index', audio_idx + 1),
+                            'code': lang_code,
+                            'name': display_name,
+                            'codec': cname,
+                            'title': stream_title
+                        })
+                        audio_idx += 1
+        except Exception as e:
+            print(f"[MediaInfo] ffprobe error on '{filepath}': {e}")
+
+    # Fallback if ffprobe produced nothing or wasn't installed
+    if not tracks:
+        tracks = get_media_audio_tracks_fallback(filepath)
+
+    dur_hours = int(duration // 3600)
+    dur_mins = int((duration % 3600) // 60)
+    dur_str = f"{dur_hours}h {dur_mins}m" if dur_hours > 0 else (f"{dur_mins}m" if dur_mins > 0 else "")
+
+    info = {
+        "duration": duration,
+        "duration_formatted": dur_str or "Full Length",
+        "video_codec": vcodec,
+        "audio_tracks": tracks
+    }
+    try:
+        MEDIA_TRACKS_CACHE[cache_key] = info
+    except Exception:
+        pass
+    return info
+
+def get_media_audio_tracks_fallback(filename_or_path):
+    """Fallback EBML / filename tag parsing if ffprobe is unavailable."""
+    filepath = find_media_file(filename_or_path)
+    clean = os.path.basename(filename_or_path)
+    audio_tracks = []
+    if filepath and os.path.exists(filepath):
+        try:
+            with open(filepath, 'rb') as f:
+                data = f.read(300000)
+            raw_matches = re.findall(b'\\x22\\xb5\\x9c\\x83([a-z]{3})', data)
+            idx = 0
+            for m in raw_matches:
+                code = m.decode('ascii', errors='ignore').strip().lower()
+                if code and code != 'und':
+                    name = LANG_NAME_MAP.get(code, code.upper())
+                    audio_tracks.append({
+                        'index': idx,
+                        'stream_idx': idx + 1,
+                        'code': code,
+                        'name': name,
+                        'codec': 'unknown'
+                    })
+                    idx += 1
+        except Exception:
+            pass
+
+    if not audio_tracks:
         m = re.search(r'\[(.*?)\]', clean)
         if m:
             raw_langs = re.split(r'[\+\,\/\|\s]+', m.group(1))
-            res = []
             idx = 0
             for rl in raw_langs:
                 low = rl.strip().lower()
                 if low in LANG_NAME_MAP:
-                    res.append({'index': idx, 'code': low, 'name': LANG_NAME_MAP[low]})
+                    audio_tracks.append({
+                        'index': idx,
+                        'stream_idx': idx + 1,
+                        'code': low,
+                        'name': LANG_NAME_MAP[low],
+                        'codec': 'unknown'
+                    })
                     idx += 1
-            if res:
-                return res
-        return []
 
-    try:
-        with open(filepath, 'rb') as f:
-            data = f.read(300000)
+    return audio_tracks
 
-        # Matroska EBML: Element ID 0x22B59C (\x22\xb5\x9c) is Language
-        raw_matches = re.findall(b'\\x22\\xb5\\x9c\\x83([a-z]{3})', data)
-        audio_tracks = []
-        idx = 0
-        for m in raw_matches:
-            code = m.decode('ascii', errors='ignore').strip().lower()
-            if code and code != 'und':
-                name = LANG_NAME_MAP.get(code, code.upper())
-                audio_tracks.append({
-                    'index': idx,
-                    'code': code,
-                    'name': name
-                })
-                idx += 1
+def get_media_audio_tracks(filename_or_path):
+    """Detects embedded audio language tracks from MKV / MP4 container headers."""
+    details = get_media_details(filename_or_path)
+    return details.get("audio_tracks", [])
 
-        if not audio_tracks:
-            clean = os.path.basename(filepath)
-            m = re.search(r'\[(.*?)\]', clean)
-            if m:
-                raw_langs = re.split(r'[\+\,\/\|\s]+', m.group(1))
-                idx = 0
-                for rl in raw_langs:
-                    low = rl.strip().lower()
-                    if low in LANG_NAME_MAP:
-                        audio_tracks.append({'index': idx, 'code': low, 'name': LANG_NAME_MAP[low]})
-                        idx += 1
-
-        return audio_tracks
-    except Exception as e:
-        print(f"[MediaInfo] Error reading audio tracks: {e}")
-        return []
 
 
 def clean_media_title(raw_name):
@@ -1737,6 +1846,7 @@ class TorrentStreamManager:
                                 seen_names.add(f)
                                 fsize = os.path.getsize(fp)
                                 fmtime = int(os.path.getmtime(fp))
+                                details = get_media_details(fp)
                                 stream_url = f"http://{effective_host}/files/{urllib.parse.quote(f)}"
                                 available_movies.append({
                                     "id": "avail-" + hashlib.md5(f.encode()).hexdigest()[:8],
@@ -1746,6 +1856,10 @@ class TorrentStreamManager:
                                     "size_formatted": format_bytes(fsize),
                                     "mtime": fmtime,
                                     "timestamp": fmtime,
+                                    "duration": details.get("duration", 0),
+                                    "duration_formatted": details.get("duration_formatted", ""),
+                                    "video_codec": details.get("video_codec", "h264"),
+                                    "audio_tracks": details.get("audio_tracks", []),
                                     "status": "Completed (Seeding Stopped)",
                                     "progress": 100,
                                     "speed": "0 B/s",
@@ -1765,6 +1879,7 @@ class TorrentStreamManager:
                             seen_names.add(f)
                             fsize = os.path.getsize(fp)
                             fmtime = int(os.path.getmtime(fp))
+                            details = get_media_details(fp)
                             stream_url = f"http://{effective_host}/files/{urllib.parse.quote(f)}"
                             available_movies.append({
                                 "id": "avail-" + hashlib.md5(f.encode()).hexdigest()[:8],
@@ -1774,6 +1889,10 @@ class TorrentStreamManager:
                                 "size_formatted": format_bytes(fsize),
                                 "mtime": fmtime,
                                 "timestamp": fmtime,
+                                "duration": details.get("duration", 0),
+                                "duration_formatted": details.get("duration_formatted", ""),
+                                "video_codec": details.get("video_codec", "h264"),
+                                "audio_tracks": details.get("audio_tracks", []),
                                 "status": "Completed (Direct Server Media)",
                                 "progress": 100,
                                 "speed": "0 B/s",
@@ -2126,12 +2245,98 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(404, 'dashboard.html not found')
             return
 
-        elif norm_path == '/storage_target':
+        elif norm_path in ('/storage_target', '/api/storage/target', '/api/storage_target'):
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps({'target': CURRENT_STORAGE_TARGET}).encode('utf-8'))
+            return
+
+        # Modern Safari & Multi-Audio MP4 remux stream endpoint
+        elif norm_path in ('/api/stream_video', '/stream_video'):
+            import urllib.parse
+            raw_query = self.path.split('?', 1)[1] if '?' in self.path else ''
+            qs = urllib.parse.parse_qs(raw_query)
+            raw_file = qs.get('file', [''])[0]
+            filename = urllib.parse.unquote(raw_file).strip()
+            filepath = find_media_file(filename)
+            if not filepath or not os.path.exists(filepath):
+                self.send_error(404, f'Media file not found: {filename}')
+                return
+
+            try:
+                audio_idx = int(qs.get('audio', ['0'])[0])
+            except Exception:
+                audio_idx = 0
+
+            try:
+                start_sec = max(0.0, float(qs.get('start', ['0'])[0]))
+            except Exception:
+                start_sec = 0.0
+
+            details = get_media_details(filepath)
+            tracks = details.get("audio_tracks", [])
+            vcodec = details.get("video_codec", "h264")
+
+            chosen_track = None
+            if tracks and 0 <= audio_idx < len(tracks):
+                chosen_track = tracks[audio_idx]
+
+            audio_map = f"0:{chosen_track['stream_idx']}" if (chosen_track and 'stream_idx' in chosen_track) else f"0:a:{audio_idx}"
+            chosen_codec = (chosen_track.get('codec') if chosen_track else 'aac') or 'aac'
+
+            if chosen_codec == 'aac':
+                audio_args = ['-c:a', 'copy']
+            else:
+                audio_args = ['-c:a', 'aac', '-ac', '2', '-b:a', '192k']
+
+            v_tag = ['-tag:v', 'hvc1'] if vcodec == 'hevc' else []
+
+            cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error']
+            if start_sec > 0:
+                cmd += ['-ss', str(start_sec)]
+            cmd += ['-i', filepath]
+            cmd += ['-map', '0:v:0', '-map', audio_map]
+            cmd += ['-c:v', 'copy'] + v_tag + audio_args
+            cmd += [
+                '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+                '-f', 'mp4',
+                'pipe:1'
+            ]
+
+            print(f"[StreamVideo] Streaming '{os.path.basename(filepath)}' track={audio_idx} ({chosen_codec}) start={start_sec}s")
+            self.send_response(200)
+            self.send_header('Content-Type', 'video/mp4')
+            self.send_header('Accept-Ranges', 'none')
+            self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+
+            proc = None
+            try:
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                while True:
+                    chunk = proc.stdout.read(64 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as e:
+                print(f"[StreamVideo] Pipe error: {e}")
+            finally:
+                if proc:
+                    try:
+                        proc.stdout.close()
+                    except Exception: pass
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=0.5)
+                    except Exception:
+                        try: proc.kill()
+                        except Exception: pass
             return
 
         # 3. Static Files & Streaming Downloads
@@ -2425,18 +2630,23 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(resp).encode('utf-8'))
             return
 
-        elif path == '/media_info':
+        elif path in ('/media_info', '/api/media_info'):
             import urllib.parse
             qs = urllib.parse.parse_qs(self.path.split('?')[1] if '?' in self.path else '')
             query = qs.get('file', [''])[0]
-            tracks = get_media_audio_tracks(query)
+            details = get_media_details(query)
+            tracks = details.get("audio_tracks", [])
             resp = {
                 "filename": query,
                 "hasMultipleAudio": len(tracks) > 1,
-                "audioTracks": tracks
+                "audioTracks": tracks,
+                "duration": details.get("duration", 0),
+                "durationFormatted": details.get("duration_formatted", ""),
+                "videoCodec": details.get("video_codec", "h264")
             }
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(resp).encode('utf-8'))
             return
@@ -2607,11 +2817,11 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                                     mode = cmd_data.get('mode', 'usb')
                                     global CURRENT_STORAGE_TARGET
                                     if mode == 'server':
-                                        CURRENT_STORAGE_TARGET = 'Server (Pi / Zero TV Memory)'
+                                        CURRENT_STORAGE_TARGET = 'Server Storage'
                                     elif mode in ('local', 'internal'):
-                                        CURRENT_STORAGE_TARGET = 'Local Storage (TV Flash)'
+                                        CURRENT_STORAGE_TARGET = 'Samsung TV (Internal Flash)'
                                     else:
-                                        CURRENT_STORAGE_TARGET = 'USB Drive'
+                                        CURRENT_STORAGE_TARGET = 'Samsung TV (USB Drive)'
                                     print(f"  [STORAGE TARGET] Updated to: {CURRENT_STORAGE_TARGET}")
                                     broadcast_ws_message({
                                         'type': 'storage_target_update',

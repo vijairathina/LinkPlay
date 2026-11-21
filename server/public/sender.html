@@ -682,10 +682,10 @@
         </div>
 
         <div class="header-meta">
-            <p>Send videos, audio &amp; files wirelessly to Samsung TV &amp; Server</p>
+            <p>Send videos, audio &amp; media files wirelessly to Server &amp; TV</p>
             <div class="target-tv-badge">
                 <span class="status-dot"></span>
-                <span id="target-tv-text">Target: Samsung TV (Detecting...)</span>
+                <span id="target-tv-text">Target: Server Storage</span>
             </div>
         </div>
 
@@ -729,8 +729,8 @@
 
         <!-- Primary Action Button -->
         <button class="btn-send" id="btn-send" disabled>
-            <span>📤</span>
-            <span id="btn-send-text">Select Files to Send</span>
+            <span>⚡</span>
+            <span id="btn-send-text">Select Files to Send to Server</span>
         </button>
 
         <!-- Server Media Library Section with Recent and A-Z Sorting -->
@@ -851,7 +851,7 @@
             if (selectedFiles.length === 0) {
                 queueContainer.style.display = 'none';
                 btnSend.disabled = true;
-                btnSendText.textContent = 'Select Files to Send';
+                btnSendText.textContent = 'Select Files to Send to Server';
                 return;
             }
 
@@ -860,7 +860,7 @@
             
             const totalBytes = selectedFiles.reduce((acc, f) => acc + f.size, 0);
             queueSummary.textContent = `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected (${formatBytes(totalBytes)})`;
-            btnSendText.textContent = `Send ${selectedFiles.length} ${selectedFiles.length === 1 ? 'File' : 'Files'} to Samsung TV`;
+            btnSendText.textContent = `⚡ Send ${selectedFiles.length} ${selectedFiles.length === 1 ? 'File' : 'Files'} to Server`;
 
             selectedFiles.forEach((file, index) => {
                 const card = document.createElement('div');
@@ -903,8 +903,8 @@
                 }
             }
 
-            btnSendText.textContent = 'All Files Transferred Successfully! ✓';
-            showToast('Files sent to Samsung TV and saved on Server! ✓');
+            btnSendText.textContent = 'All Files Transferred to Server! ✓';
+            showToast('Files uploaded to Server Storage and broadcast to TV! ✓');
             setTimeout(() => {
                 selectedFiles = [];
                 renderFiles();
@@ -1041,7 +1041,7 @@
             sorted.forEach(m => {
                 const titleStr = m.clean_title || m.name;
                 const sizeStr = m.size_formatted || formatBytes(m.size || 0);
-                const streamUrl = m.stream_url || `/files/${encodeURIComponent(m.name)}`;
+                const streamUrl = `/api/stream_video?file=${encodeURIComponent(m.name)}`;
                 html += `
                     <div class="server-movie-row">
                         <div class="server-movie-text">
@@ -1095,7 +1095,7 @@
                 .then(data => {
                     const el = document.getElementById('target-tv-text');
                     if (el && data && data.target) {
-                        el.textContent = `Target: Samsung TV (${data.target})`;
+                        el.textContent = `Target: ${data.target}`;
                     }
                 })
                 .catch(() => {});
