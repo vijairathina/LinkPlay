@@ -59,7 +59,7 @@ window.HomeLauncher = (function() {
         }
         if (heroSecondaryBtn) {
             heroSecondaryBtn.addEventListener('click', () => {
-                if (currentSpotlightItem && currentSpotlightItem.resumeSec > 8) {
+                if (currentSpotlightItem) {
                     launchSpotlightMedia(true); // Restart from beginning
                 } else if (window.App) {
                     window.App.switchView('player', true);
@@ -171,6 +171,41 @@ window.HomeLauncher = (function() {
             });
     }
 
+    function findMatchingHistoryItem(key) {
+        if (!key) return null;
+        const rawKey = key.toLowerCase().trim();
+        const cleanKey = cleanTitle(key).toLowerCase().trim();
+        return cachedHistory.find(c => {
+            const cName = (c.name || '').toLowerCase().trim();
+            const cClean = cleanTitle(c.cleanTitle || c.name || '').toLowerCase().trim();
+            return cName === rawKey ||
+                   cClean === cleanKey ||
+                   (cleanKey.length > 2 && cClean.includes(cleanKey)) ||
+                   (cleanKey.length > 2 && cleanKey.includes(cClean)) ||
+                   (rawKey.length > 2 && cName.includes(rawKey)) ||
+                   (rawKey.length > 2 && rawKey.includes(cName));
+        });
+    }
+
+    function resolveStreamUrl(item, fallbackName) {
+        if (item && item.streamUrl && (item.streamUrl.startsWith('http://') || item.streamUrl.startsWith('https://'))) {
+            return item.streamUrl;
+        }
+        if (item && item.path) return item.path;
+
+        const name = (item && item.name) || fallbackName;
+        if (name) {
+            const matching = findMatchingHistoryItem(name);
+            if (matching && matching.streamUrl && matching.streamUrl.startsWith('http')) {
+                return matching.streamUrl;
+            }
+            const rawFilename = matching ? matching.name : name;
+            const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
+            return `${srvUrl}/files/${encodeURIComponent(rawFilename)}`;
+        }
+        return '';
+    }
+
     function determineAndRenderSpotlight() {
         const resumeMap = getResumePoints();
         const lastPlayed = getLastPlayedRecord();
@@ -178,24 +213,31 @@ window.HomeLauncher = (function() {
         let spotlight = null;
 
         // 1. Priority: Last Played Movie
-        if (lastPlayed && (lastPlayed.streamUrl || lastPlayed.name)) {
+        if (lastPlayed && (lastPlayed.streamUrl || lastPlayed.name || lastPlayed.title)) {
             const resumeKey = lastPlayed.name || lastPlayed.title;
-            const rEntry = resumeMap[resumeKey];
-            const rSec = (rEntry && rEntry.time) ? rEntry.time : (typeof rEntry === 'number' ? rEntry : 0);
+            let rEntry = resumeMap[resumeKey];
+            if (!rEntry) {
+                const found = Object.entries(resumeMap).find(([k]) => {
+                    return k.toLowerCase() === (resumeKey || '').toLowerCase() ||
+                           cleanTitle(k).toLowerCase() === cleanTitle(resumeKey).toLowerCase();
+                });
+                if (found) rEntry = found[1];
+            }
+            const rSec = (rEntry && rEntry.time) ? rEntry.time : (typeof rEntry === 'number' ? rEntry : (lastPlayed.time || 0));
 
-            // Match with cachedHistory for file size or details if available
-            const matching = cachedHistory.find(c => (c.name || '').toLowerCase() === (lastPlayed.name || '').toLowerCase());
+            const matching = findMatchingHistoryItem(lastPlayed.name || lastPlayed.title);
+            const resolvedUrl = resolveStreamUrl(lastPlayed, (matching ? matching.name : lastPlayed.name));
 
             spotlight = {
-                name: lastPlayed.name || lastPlayed.title,
-                cleanTitle: cleanTitle(lastPlayed.title || lastPlayed.name),
-                streamUrl: lastPlayed.streamUrl || (matching ? matching.streamUrl : ''),
+                name: (matching && matching.name) || lastPlayed.name || lastPlayed.title,
+                cleanTitle: cleanTitle(lastPlayed.title || lastPlayed.name || (matching && matching.name)),
+                streamUrl: resolvedUrl || (matching ? matching.streamUrl : ''),
                 subtitleUrl: lastPlayed.subtitleUrl || '',
                 size: (matching && matching.size) ? matching.size : (lastPlayed.size || 0),
                 sizeFormatted: (matching && matching.sizeFormatted) ? matching.sizeFormatted : '',
                 isLastPlayed: true,
                 resumeSec: rSec,
-                isUsb: matching ? matching.isUsb : false
+                isUsb: matching ? matching.isUsb : Boolean(lastPlayed.isUsb)
             };
         }
 
@@ -214,11 +256,12 @@ window.HomeLauncher = (function() {
                 }
             }
             if (topResumeKey && topResumeEntry) {
-                const matching = cachedHistory.find(c => (c.name || '').toLowerCase() === topResumeKey.toLowerCase());
+                const matching = findMatchingHistoryItem(topResumeKey);
+                const resolvedUrl = topResumeEntry.streamUrl || resolveStreamUrl(matching, topResumeKey);
                 spotlight = {
-                    name: topResumeKey,
+                    name: (matching && matching.name) || topResumeKey,
                     cleanTitle: cleanTitle(topResumeKey),
-                    streamUrl: matching ? matching.streamUrl : '',
+                    streamUrl: resolvedUrl || (matching ? matching.streamUrl : ''),
                     subtitleUrl: '',
                     size: matching ? matching.size : 0,
                     sizeFormatted: matching ? matching.sizeFormatted : '',
@@ -235,7 +278,7 @@ window.HomeLauncher = (function() {
             spotlight = {
                 name: lastDownloaded.name,
                 cleanTitle: lastDownloaded.cleanTitle || cleanTitle(lastDownloaded.name),
-                streamUrl: lastDownloaded.streamUrl,
+                streamUrl: resolveStreamUrl(lastDownloaded, lastDownloaded.name),
                 subtitleUrl: '',
                 size: lastDownloaded.size || 0,
                 sizeFormatted: lastDownloaded.sizeFormatted || '',
@@ -344,7 +387,12 @@ window.HomeLauncher = (function() {
 
         const item = currentSpotlightItem;
         const name = item.name;
-        const isTorrent = name.toLowerCase().endsWith('.torrent');
+        let streamUrl = resolveStreamUrl(item, name);
+        if (!streamUrl) {
+            streamUrl = item.streamUrl || item.path;
+        }
+
+        const isTorrent = (name || '').toLowerCase().endsWith('.torrent');
 
         if (window.FileReceiver && window.FileReceiver.showToast) {
             const actionText = restartFromBeginning ? 'Restarting' : (item.resumeSec > 8 ? 'Continuing' : 'Playing');
@@ -355,14 +403,16 @@ window.HomeLauncher = (function() {
             if (window.App) window.App.switchView('player');
             const playerModule = window.VideoPlayer || window.Amnis;
             if (playerModule) {
-                playerModule.registerTorrentDownload(name, item.size, item.streamUrl);
-                playerModule.startTorrentStream(name, item.size, item.streamUrl);
+                playerModule.registerTorrentDownload(name, item.size, streamUrl);
+                playerModule.startTorrentStream(name, item.size, streamUrl);
             }
         } else {
             if (window.Player && window.Player.openMedia) {
-                window.Player.openMedia(item.streamUrl || item.path, name, item.subtitleUrl, {
+                window.Player.openMedia(streamUrl, name, item.subtitleUrl, {
                     restartFromBeginning: restartFromBeginning
                 });
+            } else if (window.App) {
+                window.App.switchView('player');
             }
         }
     }
@@ -373,23 +423,74 @@ window.HomeLauncher = (function() {
 
         carousel.innerHTML = '';
         const resumeMap = getResumePoints();
+        const lastPlayed = getLastPlayedRecord();
+
+        function getResumeForItem(item) {
+            if (!item) return null;
+            if (resumeMap[item.name]) return resumeMap[item.name];
+            if (item.cleanTitle && resumeMap[item.cleanTitle]) return resumeMap[item.cleanTitle];
+            const clean = cleanTitle(item.name);
+            if (resumeMap[clean]) return resumeMap[clean];
+
+            const lowerName = (item.name || '').toLowerCase();
+            const lowerClean = clean.toLowerCase();
+            for (const [key, val] of Object.entries(resumeMap)) {
+                const kLower = key.toLowerCase();
+                const kClean = cleanTitle(key).toLowerCase();
+                if (kLower === lowerName || kClean === lowerClean || kLower.includes(lowerClean) || lowerName.includes(kLower)) {
+                    return val;
+                }
+            }
+            return null;
+        }
+
+        function getLastPlayedTime(item) {
+            if (!lastPlayed) return 0;
+            const lpName = (lastPlayed.name || lastPlayed.title || '').toLowerCase();
+            const iName = (item.name || '').toLowerCase();
+            const iClean = cleanTitle(item.cleanTitle || item.name || '').toLowerCase();
+            if (lpName === iName || lpName === iClean || (iClean && lpName.includes(iClean)) || (iClean && iClean.includes(lpName))) {
+                return lastPlayed.playedAt || lastPlayed.updatedAt || 0;
+            }
+            return 0;
+        }
 
         // Separate items with active resume points vs others
         const resumeItems = [];
         const otherItems = [];
 
         cachedHistory.forEach(item => {
-            const rEntry = resumeMap[item.name];
+            const rEntry = getResumeForItem(item);
             const rSec = (rEntry && rEntry.time) ? rEntry.time : (typeof rEntry === 'number' ? rEntry : 0);
             const dur = (rEntry && rEntry.duration) ? rEntry.duration : 0;
+            const rUpdated = (rEntry && rEntry.updatedAt) ? rEntry.updatedAt : 0;
+            const lpTime = getLastPlayedTime(item);
+            const recentTimestamp = Math.max(rUpdated, lpTime);
+
             if (rSec > 8) {
-                resumeItems.push({ ...item, resumeSec: rSec, durationSec: dur });
+                resumeItems.push({
+                    ...item,
+                    resumeSec: rSec,
+                    durationSec: dur,
+                    recentTimestamp: recentTimestamp
+                });
             } else {
-                otherItems.push({ ...item, resumeSec: 0, durationSec: 0 });
+                otherItems.push({
+                    ...item,
+                    resumeSec: 0,
+                    durationSec: 0,
+                    recentTimestamp: recentTimestamp
+                });
             }
         });
 
-        const displayItems = [...resumeItems, ...otherItems].slice(0, 12);
+        // Sort resume items strictly by most recently watched (descending timestamp)
+        resumeItems.sort((a, b) => (b.recentTimestamp || 0) - (a.recentTimestamp || 0));
+
+        // Sort other items so recently watched/completed come first, followed by others
+        otherItems.sort((a, b) => (b.recentTimestamp || 0) - (a.recentTimestamp || 0));
+
+        const displayItems = [...resumeItems, ...otherItems].slice(0, 15);
 
         if (displayItems.length === 0) {
             const starterCards = [

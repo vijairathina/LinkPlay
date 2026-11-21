@@ -97,6 +97,7 @@ window.Player = (function() {
                 map[videoResumeKey] = {
                     time: currentTimeSec,
                     duration: durationSec,
+                    streamUrl: currentMediaUrl,
                     updatedAt: now
                 };
             }
@@ -299,9 +300,39 @@ window.Player = (function() {
     }
 
     let currentSubtitleUrl = '';
+    let lastFocusedElementBeforePlayer = null;
+    let lastFocusedIdBeforePlayer = null;
+
+    function handleStreamCompleted() {
+        console.log('[Player] Playback completed');
+        try {
+            const map = getResumePoints();
+            delete map[videoResumeKey];
+            localStorage.setItem('tvhub_resume_points', JSON.stringify(map));
+        } catch (e) {}
+
+        // Auto-play next video in series or playlist
+        let nextStarted = false;
+        const playerModule = window.VideoPlayer || window.Amnis;
+        if (playerModule && typeof playerModule.playNextVideo === 'function') {
+            try {
+                nextStarted = playerModule.playNextVideo();
+            } catch (err) {
+                console.warn('[Player] playNextVideo error:', err);
+            }
+        }
+
+        if (!nextStarted) {
+            close();
+        }
+    }
 
     function openMedia(mediaUrl, title, subtitleUrl, options) {
         checkAVPlaySupport();
+        if (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('#player-container')) {
+            lastFocusedElementBeforePlayer = document.activeElement;
+            lastFocusedIdBeforePlayer = document.activeElement.id || null;
+        }
         currentMediaUrl = mediaUrl;
         currentTitle = title || 'Video Stream';
         currentSubtitleUrl = subtitleUrl || '';
@@ -424,13 +455,7 @@ window.Player = (function() {
                     saveResumePosition(false);
                 },
                 onstreamcompleted: function() {
-                    console.log('[Player] Playback completed');
-                    try {
-                        const map = getResumePoints();
-                        delete map[videoResumeKey];
-                        localStorage.setItem('tvhub_resume_points', JSON.stringify(map));
-                    } catch (e) {}
-                    close();
+                    handleStreamCompleted();
                 },
                 onerror: function(error) {
                     console.error('[Player] AVPlay error:', error);
@@ -565,12 +590,7 @@ window.Player = (function() {
         };
 
         vid.onended = function() {
-            try {
-                const map = getResumePoints();
-                delete map[videoResumeKey];
-                localStorage.setItem('tvhub_resume_points', JSON.stringify(map));
-            } catch (e) {}
-            close();
+            handleStreamCompleted();
         };
 
         vid.play().catch(e => console.warn('[Player] HTML5 video autoplay restricted:', e));
@@ -1059,8 +1079,30 @@ window.Player = (function() {
 
         // Restore navigation focus on previous app element
         if (window.Navigation) {
-            window.Navigation.focusInitialElement();
+            let restored = false;
+            if (lastFocusedIdBeforePlayer) {
+                const elById = document.getElementById(lastFocusedIdBeforePlayer);
+                if (elById && document.body.contains(elById)) {
+                    window.Navigation.setFocus(elById);
+                    if (typeof elById.scrollIntoView === 'function') {
+                        elById.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                    restored = true;
+                }
+            }
+            if (!restored && lastFocusedElementBeforePlayer && document.body.contains(lastFocusedElementBeforePlayer)) {
+                window.Navigation.setFocus(lastFocusedElementBeforePlayer);
+                if (typeof lastFocusedElementBeforePlayer.scrollIntoView === 'function') {
+                    lastFocusedElementBeforePlayer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+                restored = true;
+            }
+            if (!restored) {
+                window.Navigation.focusInitialElement();
+            }
         }
+        lastFocusedElementBeforePlayer = null;
+        lastFocusedIdBeforePlayer = null;
     }
 
     function updateTimeline() {

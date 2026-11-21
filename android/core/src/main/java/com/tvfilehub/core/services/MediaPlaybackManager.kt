@@ -35,6 +35,7 @@ data class AudioTrackInfo(
 data class PlaybackState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    val isEnded: Boolean = false,
     val currentPositionMs: Long = 0L,
     val durationMs: Long = 0L,
     val currentTitle: String = "",
@@ -109,12 +110,14 @@ class MediaPlaybackManager(
 
                         override fun onPlaybackStateChanged(state: Int) {
                             val isBuffering = (state == Player.STATE_BUFFERING)
+                            val isEnded = (state == Player.STATE_ENDED)
                             val duration = duration.coerceAtLeast(0L)
                             if (state == Player.STATE_READY) {
                                 retryCount = 0
                                 _playbackState.value = _playbackState.value.copy(
                                     isBuffering = false,
                                     isWaitingForBuffer = false,
+                                    isEnded = false,
                                     isError = false,
                                     errorMessage = null,
                                     durationMs = duration
@@ -122,6 +125,7 @@ class MediaPlaybackManager(
                             } else {
                                 _playbackState.value = _playbackState.value.copy(
                                     isBuffering = isBuffering,
+                                    isEnded = isEnded,
                                     durationMs = duration
                                 )
                             }
@@ -248,7 +252,8 @@ class MediaPlaybackManager(
         _playbackState.value = _playbackState.value.copy(
             currentTitle = title,
             mediaUrl = mediaUrl,
-            currentPositionMs = startPositionMs
+            currentPositionMs = startPositionMs,
+            isEnded = false
         )
     }
 

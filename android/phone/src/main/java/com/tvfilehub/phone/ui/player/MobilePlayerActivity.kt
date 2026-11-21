@@ -142,6 +142,13 @@ class MobilePlayerActivity : ComponentActivity() {
                 }
             }
 
+            // Auto-play next video upon playback completion
+            LaunchedEffect(playbackState.isEnded) {
+                if (playbackState.isEnded) {
+                    playNextVideo()
+                }
+            }
+
             // Immersive Fullscreen System Bars Controller
             val insetsController = remember(window) {
                 WindowCompat.getInsetsController(window, window.decorView).apply {

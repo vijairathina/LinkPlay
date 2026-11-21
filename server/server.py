@@ -1856,33 +1856,7 @@ class TorrentStreamManager:
                 0 if x.get("is_active_stream") else (2 if x.get("priority") == "Low" else 1)
             ))
 
-            # Also surface streamable downloading items in available_movies so users can play from the Movie / Player list!
-            for dl in currently_downloading:
-                dl_name = dl["name"]
-                if dl_name not in seen_names:
-                    seen_names.add(dl_name)
-                    available_movies.append({
-                        "id": "avail-" + str(dl["id"]),
-                        "name": dl_name,
-                        "clean_title": dl["clean_title"],
-                        "size": 0,
-                        "size_formatted": dl.get("total", "Calculating..."),
-                        "status": f"Downloading ({dl.get('progress', 0)}%)",
-                        "progress": dl.get("progress", 0),
-                        "speed": dl.get("speed", "0 B/s"),
-                        "seeding": "N/A",
-                        "completed": False,
-                        "is_downloading": True,
-                        "is_paused": dl.get("is_paused", False),
-                        "total_episodes": dl.get("total_episodes", 0),
-                        "episodes": dl.get("episodes", []),
-                        "stream_url": dl.get("stream_url") or f"http://{effective_ip}:{TORRENT_STREAM_PORT}/"
-                    })
-
-            available_movies.sort(key=lambda m: (
-                0 if m.get("is_downloading") else 1,
-                m["clean_title"].lower()
-            ))
+            available_movies.sort(key=lambda m: m["clean_title"].lower())
 
             # System mode calculation
             is_stream_downloading = bool(self.process and self.process.poll() is None and self.stats.get("progress", 0) < 100 and not self.stats.get("completed", False))

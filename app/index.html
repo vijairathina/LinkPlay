@@ -6,7 +6,19 @@
     <title>LinkPlay</title>
     <link rel="stylesheet" href="css/style.css?v=1.1.8">
 </head>
-<body>
+<body class="font-xlarge">
+    <script>
+        (function() {
+            try {
+                var sz = localStorage.getItem('tvhub_fontsize') || 'xlarge';
+                if (sz === 'large') document.body.className = 'font-large';
+                else if (sz === 'normal') document.body.className = '';
+                else document.body.className = 'font-xlarge';
+            } catch (e) {
+                document.body.className = 'font-xlarge';
+            }
+        })();
+    </script>
     <div id="app-container">
         <!-- Top Navigation Header -->
         <header class="app-header">
@@ -560,13 +572,13 @@
                 <div class="settings-group">
                     <div class="settings-label" style="font-size:16px; font-weight:700; color:#fff; margin-bottom:8px;">🔍 TV Font Size Scaling:</div>
                     <div class="settings-options-row" style="display:flex; gap:12px;">
-                        <button class="settings-pill focusable active" id="btn-font-normal" tabindex="0">
+                        <button class="settings-pill focusable" id="btn-font-normal" tabindex="0">
                             <span>Standard (100%)</span>
                         </button>
                         <button class="settings-pill focusable" id="btn-font-large" tabindex="0">
                             <span>Large (115%)</span>
                         </button>
-                        <button class="settings-pill focusable" id="btn-font-xlarge" tabindex="0">
+                        <button class="settings-pill focusable active" id="btn-font-xlarge" tabindex="0">
                             <span>Extra Large (130%)</span>
                         </button>
                     </div>

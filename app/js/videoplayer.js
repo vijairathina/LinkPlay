@@ -10,7 +10,7 @@ window.VideoPlayer = (function() {
     let activeDownloads = [];
     const PLAYER_STORAGE_KEY = 'videoplayer_active_downloads_v2';
     let statsPollInterval = null;
-    let currentFontSize = 'normal';
+    let currentFontSize = 'xlarge';
     let isUserInitiatedPlay = false;
     let pendingPlayTarget = null;
     let rpiAvailableMovies = [];
@@ -20,7 +20,7 @@ window.VideoPlayer = (function() {
 
     try {
         currentTheme = localStorage.getItem('tvhub_theme') || 'night';
-        currentFontSize = localStorage.getItem('tvhub_fontsize') || 'normal';
+        currentFontSize = localStorage.getItem('tvhub_fontsize') || 'xlarge';
     } catch (e) {}
 
     function init() {
@@ -292,7 +292,12 @@ window.VideoPlayer = (function() {
         const listEl = document.getElementById('player-available-list');
         if (!listEl) return;
 
-        if (!movies || movies.length === 0) {
+        // Filter out any active or incomplete background downloads
+        let displayMovies = (movies || []).filter(m => {
+            return !m.is_downloading && m.completed !== false && (m.progress === undefined || m.progress >= 100);
+        });
+
+        if (displayMovies.length === 0) {
             listEl.innerHTML = `
                 <div class="empty-state" style="padding: 40px 16px; text-align: center;">
                     <div style="font-size: 46px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(16,185,129,0.4));">🎬</div>
@@ -307,7 +312,6 @@ window.VideoPlayer = (function() {
 
         const focusedId = document.activeElement ? document.activeElement.id : null;
 
-        let displayMovies = (movies || []).slice();
         if (availableSortOrder === 'az') {
             displayMovies.sort((a, b) => {
                 const titleA = (a.clean_title || a.cleanTitle || cleanTorrentTitle(a.name) || '').toLowerCase();
@@ -901,12 +905,12 @@ window.VideoPlayer = (function() {
 
     /* Font Size Settings Engine */
     function applyFontSize(size) {
-        currentFontSize = size;
-        try { localStorage.setItem('tvhub_fontsize', size); } catch (e) {}
+        currentFontSize = size || 'xlarge';
+        try { localStorage.setItem('tvhub_fontsize', currentFontSize); } catch (e) {}
         document.body.classList.remove('font-large', 'font-xlarge');
-        if (size === 'large') {
+        if (currentFontSize === 'large') {
             document.body.classList.add('font-large');
-        } else if (size === 'xlarge') {
+        } else if (currentFontSize === 'xlarge') {
             document.body.classList.add('font-xlarge');
         }
         updateSettingsButtonsUI();
