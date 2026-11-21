@@ -1,5 +1,7 @@
 # 🎬 LinkPlay (Multi-Platform Media & File Ecosystem)
 
+![LinkPlay Ecosystem Banner](docs/images/00_linkplay_ecosystem_banner.png)
+
 [![Tizen OS](https://img.shields.io/badge/Tizen_OS-3.0_to_10.0+-1428a0?style=for-the-badge&logo=samsung&logoColor=white)](https://developer.samsung.com/smarttv)
 [![Android TV](https://img.shields.io/badge/Android_TV-Google_TV-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/tv)
 [![Android Phone](https://img.shields.io/badge/Android_Phone-Material_3-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
@@ -24,7 +26,7 @@ All clients connect to a lightweight, zero-dependency **Companion Server** runni
 | **Android TV / Google TV** | Kotlin + Jetpack Compose for TV / Leanback | Native 10-foot TV UI, D-pad spatial focus | ExoPlayer Media3 4K playback, dynamic LAN server discovery, torrent streaming, TV launcher banner. | `com.tvfilehub.tv`<br>`android/tv/` |
 | **Android Phone / Tablet** | Kotlin + Jetpack Compose Material 3 | Responsive touch UI, portrait & landscape auto-rotation | Mobile player, episode selection dialog, drag-and-drop transfer, background sync with WorkManager. | `com.tvfilehub.phone`<br>`android/phone/` |
 | **Apple iPhone / iPad** | Swift 5.0 + SwiftUI + AVKit / AVPlayer | Native iOS touch UI, Picture-in-Picture, AirPlay | Native AVPlayer streaming, document uploader, episode picker, offline PWA Web Clip support. | `com.tvfilehub.linkplay`<br>`ios/LinkPlay.xcodeproj` |
-| **Android Auto** | Android for Cars App Library + MediaLibraryService | Driver-safety compliant in-car media interface | Audio media browsing, playlist queues, high-fidelity car head unit streaming via MediaSession with auto focus. | `com.tvfilehub.auto`<br>`android/auto/` |
+| **Android Auto** | Android for Cars App Library + MediaLibraryService | Driver-safety compliant in-car media interface | Full in-car video playback on car display via NavigationTemplate & SurfaceCallback, hardware ExoPlayer video decoding, on-screen Prev/Play/Next touch controls, and MediaSession. | `com.tvfilehub.auto`<br>`android/auto/` |
 | **Web Sender & Dashboard** | HTML5, CSS3 Glassmorphism, Vanilla JS, WebSockets | Responsive web portal for desktop, tablet, and mobile | Zero-install drag-and-drop uploader, live download speeds, pause/resume, stream first, low priority toggle. | `http://<SERVER_IP>:8080/`<br>`server/public/` |
 
 ---
@@ -70,6 +72,20 @@ All clients connect to a lightweight, zero-dependency **Companion Server** runni
 *Zero-install drag-and-drop web uploader that opens automatically when scanning the TV screen QR code with your mobile camera or entering the local server IP.*
 
 ![Mobile Web Sender](docs/images/06_mobile_sender_web.png)
+
+---
+
+### 7. 🚗 In-Car Video Player (Android Auto)
+*Hardware-accelerated in-car video playback rendered directly onto automotive infotainment touchscreens via `androidx.car.app.SurfaceCallback` and ExoPlayer, complete with on-screen Prev, Play/Pause, Next touch actions, and real-time seek bar.*
+
+![In-Car Video Player](docs/images/07_android_auto_incar_player.png)
+
+---
+
+### 8. 📱 Modern Android & iOS Mobile Players
+*Side-by-side native mobile experiences: Jetpack Compose Material 3 dark-mode player with Prev/Next buttons on Android, and native SwiftUI AVKit player with Picture-in-Picture and AirPlay on Apple iPhone.*
+
+![Mobile and iOS Players](docs/images/08_mobile_and_ios_players.png)
 
 ---
 
