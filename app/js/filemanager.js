@@ -56,7 +56,7 @@ window.FileManager = (function() {
         if (receivedBtn) {
             receivedBtn.addEventListener('click', function() {
                 const root = currentStorageRoot || 'wgt-private';
-                const recPath = `${root}/TVFileHub/Received`;
+                const recPath = `${root}/LinkPlay/Received`;
                 navigateTo(recPath);
             });
         }

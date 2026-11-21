@@ -189,7 +189,7 @@ window.App = (function() {
         } else if (selectedStorage && selectedStorage.isUsb) {
             badge.innerHTML = `
                 <div class="usb-target-title" style="color:#10b981;"><span>💾</span><span>Target: ${selectedStorage.displayName || selectedStorage.label} (USB)</span></div>
-                <div class="usb-target-path">${selectedStorage.label}/TVFileHub/Received/</div>
+                <div class="usb-target-path">${selectedStorage.label}/LinkPlay/Received/</div>
                 <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
             `;
             if (usbStatusBadge) {
@@ -199,7 +199,7 @@ window.App = (function() {
             const locLabel = (selectedStorage && selectedStorage.label) ? selectedStorage.label : 'downloads';
             badge.innerHTML = `
                 <div class="usb-target-title" style="color:var(--primary-cyan);"><span>📱</span><span>Target: Local Storage (TV Flash)</span></div>
-                <div class="usb-target-path">${locLabel}/TVFileHub/Received/</div>
+                <div class="usb-target-path">${locLabel}/LinkPlay/Received/</div>
                 <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
             `;
             if (usbStatusBadge) {

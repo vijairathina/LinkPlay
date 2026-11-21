@@ -16,6 +16,7 @@ object Constants {
     const val PREF_KEY_STORAGE_MODE = "pref_storage_mode"
     const val PREF_KEY_THEME = "pref_theme"
     const val PREF_KEY_AUTO_TORRENT = "pref_auto_torrent"
+    const val PREF_KEY_SHOW_LOCAL_FILES = "pref_show_local_files"
 
     const val STORAGE_MODE_LOCAL = "local"
     const val STORAGE_MODE_USB = "usb"

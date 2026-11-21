@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Environment
 import androidx.core.content.ContextCompat
 import com.tvfilehub.core.common.ByteFormatter
+import com.tvfilehub.core.common.Constants
 import com.tvfilehub.core.common.cleanMediaTitle
 import com.tvfilehub.core.models.DownloadItem
 import com.tvfilehub.core.models.StorageSource
@@ -53,7 +54,19 @@ object LocalMediaScanner {
         return usbDirs.distinctBy { it.absolutePath }
     }
 
-    fun scanAllMedia(context: Context): List<DownloadItem> {
+    fun isLocalMediaEnabled(context: Context): Boolean {
+        return try {
+            val prefs = context.getSharedPreferences("tvfilehub_prefs", Context.MODE_PRIVATE)
+            prefs.getBoolean(Constants.PREF_KEY_SHOW_LOCAL_FILES, false) // Default OFF!
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun scanAllMedia(context: Context, force: Boolean = false): List<DownloadItem> {
+        if (!force && !isLocalMediaEnabled(context)) {
+            return emptyList()
+        }
         val items = mutableListOf<DownloadItem>()
 
         // 1. Scan Local App Directory

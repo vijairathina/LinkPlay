@@ -1033,9 +1033,9 @@ window.VideoPlayer = (function() {
             const hostIp = (window.getServerHostIP ? window.getServerHostIP() : '192.168.0.14');
             folderInfoEl.textContent = `Companion Server (${hostIp}) • /app/uploads/ (Zero TV Memory)`;
         } else if (sel && sel.isUsb) {
-            folderInfoEl.textContent = `${sel.displayName || sel.label} • /TVFileHub/Received/`;
+            folderInfoEl.textContent = `${sel.displayName || sel.label} • /LinkPlay/Received/`;
         } else {
-            folderInfoEl.textContent = `Internal TV Storage • /TVFileHub/Received/`;
+            folderInfoEl.textContent = `Internal TV Storage • /LinkPlay/Received/`;
         }
     }
 

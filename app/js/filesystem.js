@@ -11,7 +11,7 @@ window.TVFilesystem = (function() {
 
     let storages = [];
     let selectedStorage = null;
-    let targetDirectoryPath = 'TVFileHub/Received';
+    let targetDirectoryPath = 'LinkPlay/Received';
     let targetDirHandle = null;
     let pollInterval = null;
 
@@ -330,7 +330,7 @@ window.TVFilesystem = (function() {
         }
 
         const baseLabel = (storageLabel && storageLabel !== 'downloads') ? storageLabel : 'wgt-private';
-        const fullVirtualPath = `${baseLabel}/TVFileHub/Received`;
+        const fullVirtualPath = `${baseLabel}/LinkPlay/Received`;
 
         // 1. Try resolving full directory directly with rw
         tizen.filesystem.resolve(fullVirtualPath, function(targetDir) {
@@ -340,15 +340,15 @@ window.TVFilesystem = (function() {
         }, function(errDirect) {
             // 2. Resolve root storage first
             tizen.filesystem.resolve(baseLabel, function(rootDir) {
-                // Ensure TVFileHub
-                getOrCreateDir(rootDir, 'TVFileHub', function(errHub, hubDir) {
+                // Ensure LinkPlay
+                getOrCreateDir(rootDir, 'LinkPlay', function(errHub, hubDir) {
                     if (errHub || !hubDir) {
-                        logFs(`Could not create TVFileHub on ${baseLabel}, using root: ${errHub ? errHub.message : ''}`);
+                        logFs(`Could not create LinkPlay on ${baseLabel}, using root: ${errHub ? errHub.message : ''}`);
                         targetDirHandle = rootDir;
                         if (callback) callback(null, rootDir);
                         return;
                     }
-                    // Ensure Received inside TVFileHub
+                    // Ensure Received inside LinkPlay
                     getOrCreateDir(hubDir, 'Received', function(errRec, recDir) {
                         const finalDir = recDir || hubDir || rootDir;
                         targetDirHandle = finalDir;

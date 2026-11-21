@@ -522,7 +522,7 @@ window.HomeLauncher = (function() {
         } else if (titleEl) {
             titleEl.textContent = selected && selected.isUsb ? (selected.displayName || selected.label) : 'Local TV Storage';
             if (descEl) {
-                const path = (selected && selected.isUsb) ? `${selected.label}/TVFileHub/Received/` : 'downloads/TVFileHub/Received/';
+                const path = (selected && selected.isUsb) ? `${selected.label}/LinkPlay/Received/` : 'downloads/LinkPlay/Received/';
                 descEl.textContent = `Save Target: ${path}`;
             }
             if (detailsEl) {

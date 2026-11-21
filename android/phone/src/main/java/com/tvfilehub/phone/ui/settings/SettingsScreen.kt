@@ -1,9 +1,17 @@
 package com.tvfilehub.phone.ui.settings
 
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -11,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -23,6 +33,61 @@ import com.tvfilehub.phone.PhoneApp
 import com.tvfilehub.phone.ui.theme.*
 
 @Composable
+fun LinkPlayToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 25.dp else 3.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "thumbOffset"
+    )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) PrimaryCyan else Color(0xFF262035),
+        label = "trackColor"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) PrimaryCyan.copy(alpha = 0.8f) else Color(0xFF4A4063),
+        label = "borderColor"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) Color(0xFF0A0E17) else Color(0xFFCBD5E1),
+        label = "thumbColor"
+    )
+
+    Box(
+        modifier = modifier
+            .width(52.dp)
+            .height(30.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(trackColor)
+            .border(1.5.dp, borderColor, RoundedCornerShape(15.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                onCheckedChange(!checked)
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(start = thumbOffset)
+                .size(24.dp)
+                .shadow(elevation = if (checked) 4.dp else 2.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(thumbColor)
+        )
+    }
+}
+
+@Composable
 fun SettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tvfilehub_prefs", Context.MODE_PRIVATE) }
@@ -30,6 +95,9 @@ fun SettingsScreen() {
     val operatingMode by PhoneApp.instance.serverHealthTracker.operatingMode.collectAsState()
     var isManualOffline by remember {
         mutableStateOf(prefs.getBoolean("pref_manual_offline_mode", false))
+    }
+    var showLocalFiles by remember {
+        mutableStateOf(prefs.getBoolean(Constants.PREF_KEY_SHOW_LOCAL_FILES, false))
     }
 
     var serverIp by remember {
@@ -71,7 +139,7 @@ fun SettingsScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
                                 text = "Offline Mode (Standalone)",
                                 style = MaterialTheme.typography.titleSmall,
@@ -84,14 +152,13 @@ fun SettingsScreen() {
                                 color = TextSecondary
                             )
                         }
-                        Switch(
+                        LinkPlayToggle(
                             checked = isManualOffline,
                             onCheckedChange = { enabled ->
                                 isManualOffline = enabled
                                 prefs.edit().putBoolean("pref_manual_offline_mode", enabled).apply()
                                 PhoneApp.instance.serverHealthTracker.setManualOffline(enabled)
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = PrimaryCyan)
+                            }
                         )
                     }
 
@@ -133,6 +200,44 @@ fun SettingsScreen() {
                         text = LocalMediaScanner.getLocalMoviesDirectory(context).absolutePath,
                         fontSize = 11.sp,
                         color = PrimaryCyan
+                    )
+                }
+            }
+        }
+
+        // Show Local Storage Files Setting Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = DarkSurface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Show Local Storage Files",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Display videos and media found on device storage in player and media lists (Default: OFF)",
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                    }
+                    LinkPlayToggle(
+                        checked = showLocalFiles,
+                        onCheckedChange = { enabled ->
+                            showLocalFiles = enabled
+                            prefs.edit().putBoolean(Constants.PREF_KEY_SHOW_LOCAL_FILES, enabled).apply()
+                        }
                     )
                 }
             }
@@ -252,25 +357,25 @@ fun SettingsScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = "Auto-Download Torrents",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Automatically begin sequential download when a .torrent file is received",
                             fontSize = 12.sp,
                             color = TextSecondary
                         )
                     }
-                    Switch(
+                    LinkPlayToggle(
                         checked = autoTorrent,
                         onCheckedChange = {
                             autoTorrent = it
                             prefs.edit().putBoolean(Constants.PREF_KEY_AUTO_TORRENT, it).apply()
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = PrimaryCyan)
+                        }
                     )
                 }
             }
