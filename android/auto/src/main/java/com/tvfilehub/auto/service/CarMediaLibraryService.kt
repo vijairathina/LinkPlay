@@ -15,6 +15,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -68,7 +69,18 @@ class CarMediaLibraryService : MediaLibraryService() {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
+        // 4. Disable video renderer for Android Auto!
+        // Automotive head units are strictly audio-only. Decoding 1080p/4K video frames without a Surface
+        // causes DecoderInitializationException or hangs ExoPlayer waiting for a display surface.
+        val trackSelector = DefaultTrackSelector(this).apply {
+            setParameters(
+                buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            )
+        }
+
         val exo = ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
@@ -196,30 +208,33 @@ class CarMediaLibraryService : MediaLibraryService() {
                 startIndex: Int,
                 startPositionMs: Long
             ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-                val updatedItems = resolveMediaItems(mediaItems)
-                serviceScope.launch(Dispatchers.Main) {
-                    player?.let { p ->
-                        var finalItems = updatedItems
-                        var finalIdx = startIndex
-                        if (updatedItems.size == 1) {
-                            val singleUri = updatedItems[0].localConfiguration?.uri?.toString() ?: updatedItems[0].mediaId
-                            val allMovies = withContext(Dispatchers.IO) { fetchCompletedMediaItems() }
-                            val found = allMovies.indexOfFirst {
-                                it.localConfiguration?.uri?.toString() == singleUri || it.mediaId == singleUri
-                            }
-                            if (found >= 0) {
-                                finalItems = allMovies.toMutableList()
-                                finalIdx = found
-                            }
+                return serviceScope.future {
+                    val resolved = resolveMediaItems(mediaItems)
+                    var finalItems = resolved
+                    var finalIdx = startIndex
+
+                    if (resolved.size == 1) {
+                        val singleUri = resolved[0].localConfiguration?.uri?.toString() ?: resolved[0].mediaId
+                        val allMovies = fetchCompletedMediaItems()
+                        val found = allMovies.indexOfFirst {
+                            it.localConfiguration?.uri?.toString() == singleUri || it.mediaId == singleUri
                         }
-                        p.setMediaItems(finalItems, finalIdx, startPositionMs)
-                        p.prepare()
-                        p.playWhenReady = true
+                        if (found >= 0) {
+                            finalItems = allMovies.toMutableList()
+                            finalIdx = found
+                        }
                     }
+
+                    withContext(Dispatchers.Main) {
+                        player?.let { p ->
+                            p.setMediaItems(finalItems, finalIdx, startPositionMs)
+                            p.prepare()
+                            p.playWhenReady = true
+                        }
+                    }
+
+                    MediaSession.MediaItemsWithStartPosition(finalItems, finalIdx, startPositionMs)
                 }
-                return Futures.immediateFuture(
-                    MediaSession.MediaItemsWithStartPosition(updatedItems, startIndex, startPositionMs)
-                )
             }
 
             override fun onAddMediaItems(
@@ -227,17 +242,19 @@ class CarMediaLibraryService : MediaLibraryService() {
                 controller: MediaSession.ControllerInfo,
                 mediaItems: MutableList<MediaItem>
             ): ListenableFuture<MutableList<MediaItem>> {
-                val updatedItems = resolveMediaItems(mediaItems)
-                serviceScope.launch(Dispatchers.Main) {
-                    player?.let { p ->
-                        if (p.playbackState == Player.STATE_IDLE) {
-                            p.setMediaItems(updatedItems)
-                            p.prepare()
-                            p.playWhenReady = true
+                return serviceScope.future {
+                    val resolved = resolveMediaItems(mediaItems)
+                    withContext(Dispatchers.Main) {
+                        player?.let { p ->
+                            p.addMediaItems(resolved)
+                            if (p.playbackState == Player.STATE_IDLE) {
+                                p.prepare()
+                                p.playWhenReady = true
+                            }
                         }
                     }
+                    resolved
                 }
-                return Futures.immediateFuture(updatedItems)
             }
 
             override fun onPlaybackResumption(
@@ -267,14 +284,54 @@ class CarMediaLibraryService : MediaLibraryService() {
         return mediaLibrarySession
     }
 
+    private fun sanitizeMediaUri(rawUrl: String): Uri {
+        return try {
+            val trimmed = rawUrl.trim()
+            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+                // Encode spaces in HTTP URLs to prevent IllegalArgumentException in DefaultHttpDataSource
+                val fixed = trimmed.replace(" ", "%20")
+                Uri.parse(fixed)
+            } else if (trimmed.startsWith("content://", ignoreCase = true) || trimmed.startsWith("file://", ignoreCase = true)) {
+                Uri.parse(trimmed)
+            } else {
+                Uri.parse("file://$trimmed")
+            }
+        } catch (e: Exception) {
+            Uri.parse(rawUrl)
+        }
+    }
+
     private fun resolveMediaItems(mediaItems: List<MediaItem>): MutableList<MediaItem> {
+        val localItems = try {
+            LocalMediaScanner.scanAllMedia(applicationContext)
+        } catch (e: Exception) {
+            emptyList()
+        }
+
         return mediaItems.map { item ->
-            val uri = item.requestMetadata.mediaUri
-                ?: item.localConfiguration?.uri
-                ?: Uri.parse(item.mediaId)
+            val rawUriStr = item.requestMetadata.mediaUri?.toString()
+                ?: item.localConfiguration?.uri?.toString()
+                ?: item.mediaId
+
+            val title = item.mediaMetadata.title?.toString() ?: ""
+
+            // Prefer local offline copy if discovered on device
+            val localMatch = localItems.find { loc ->
+                (title.isNotBlank() && loc.cleanTitle.equals(title, ignoreCase = true)) ||
+                (rawUriStr.isNotBlank() && rawUriStr.contains(loc.name, ignoreCase = true))
+            }
+
+            val finalUriStr = localMatch?.effectivePlayUrl ?: rawUriStr
+            val sanitized = sanitizeMediaUri(finalUriStr)
 
             item.buildUpon()
-                .setUri(uri)
+                .setMediaId(item.mediaId)
+                .setUri(sanitized)
+                .setRequestMetadata(
+                    MediaItem.RequestMetadata.Builder()
+                        .setMediaUri(sanitized)
+                        .build()
+                )
                 .setMediaMetadata(
                     item.mediaMetadata.buildUpon()
                         .setIsBrowsable(false)
@@ -312,8 +369,14 @@ class CarMediaLibraryService : MediaLibraryService() {
     private suspend fun fetchCompletedMediaItems(): List<MediaItem> {
         return try {
             val localItems = LocalMediaScanner.scanAllMedia(applicationContext)
-            val response = ApiClient.serverApi.getDownloads()
-            val serverItems = response.availableMovies.map { movie ->
+            val response = try {
+                withTimeout(2500) {
+                    ApiClient.serverApi.getDownloads()
+                }
+            } catch (e: Exception) {
+                null
+            }
+            val serverItems = response?.availableMovies?.map { movie ->
                 // Check if this server movie was already downloaded to phone storage
                 val localMatch = localItems.find {
                     it.name.equals(movie.name, ignoreCase = true) ||
@@ -335,7 +398,7 @@ class CarMediaLibraryService : MediaLibraryService() {
                     subtitle = if (localMatch != null) "${movie.sizeFormatted} • Phone Storage (Offline)" else "${movie.sizeFormatted} • Server Media"
                 )
             }
-            if (serverItems.isEmpty()) {
+            if (serverItems.isNullOrEmpty()) {
                 fetchLocalMediaItems()
             } else {
                 serverItems
@@ -390,7 +453,7 @@ class CarMediaLibraryService : MediaLibraryService() {
     }
 
     private fun buildPlayableItem(id: String, title: String, subtitle: String): MediaItem {
-        val uri = Uri.parse(id)
+        val uri = sanitizeMediaUri(id)
         return MediaItem.Builder()
             .setMediaId(id)
             .setUri(uri)
