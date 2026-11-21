@@ -50,6 +50,10 @@ class MobilePlayerActivity : ComponentActivity() {
     private var videoTitle: String = ""
     private var initialSeekMs: Long = 0L
 
+    private var playlistUrls = ArrayList<String>()
+    private var playlistTitles = ArrayList<String>()
+    private var currentPlaylistIndex: Int = 0
+
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,11 +62,48 @@ class MobilePlayerActivity : ComponentActivity() {
         streamUrl = intent.getStringExtra(EXTRA_STREAM_URL) ?: ""
         videoTitle = intent.getStringExtra(EXTRA_TITLE) ?: "Video Stream"
         initialSeekMs = intent.getLongExtra(EXTRA_START_POS, 0L)
+        playlistUrls = intent.getStringArrayListExtra(EXTRA_PLAYLIST_URLS) ?: arrayListOf()
+        playlistTitles = intent.getStringArrayListExtra(EXTRA_PLAYLIST_TITLES) ?: arrayListOf()
+        currentPlaylistIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, 0)
 
         playbackManager = MediaPlaybackManager(this)
 
         if (streamUrl.isNotBlank()) {
             playbackManager.playMedia(streamUrl, videoTitle, initialSeekMs)
+        }
+
+        // Asynchronously populate playlist from available movies if not explicitly provided
+        lifecycleScope.launch {
+            try {
+                if (playlistUrls.isEmpty()) {
+                    PhoneApp.instance.mediaRepository.getAvailableMovies().collect { result ->
+                        if (result is com.tvfilehub.core.common.AppResult.Success) {
+                            val movies = result.data
+                            if (movies.isNotEmpty() && playlistUrls.isEmpty()) {
+                                val urls = ArrayList<String>()
+                                val titles = ArrayList<String>()
+                                movies.forEach { m ->
+                                    val u = m.streamUrl ?: ""
+                                    if (u.isNotBlank()) {
+                                        urls.add(u)
+                                        titles.add(m.cleanTitle)
+                                    }
+                                }
+                                if (urls.isNotEmpty()) {
+                                    playlistUrls = urls
+                                    playlistTitles = titles
+                                    val foundIdx = playlistUrls.indexOfFirst { it == streamUrl || it.contains(streamUrl) }
+                                    if (foundIdx >= 0) {
+                                        currentPlaylistIndex = foundIdx
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // Silently fallback to single item
+            }
         }
 
         setContent {
@@ -382,7 +423,15 @@ class MobilePlayerActivity : ComponentActivity() {
                                 fontSize = 12.sp
                             )
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    playPreviousVideo()
+                                    quickSeekFeedback = "⏮ Prev Video"
+                                    userActionCount++
+                                }) {
+                                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Video", tint = Color.White, modifier = Modifier.size(28.dp))
+                                }
+
                                 IconButton(onClick = {
                                     playbackManager.seekBackward(10000)
                                     quickSeekFeedback = "-10s"
@@ -399,7 +448,7 @@ class MobilePlayerActivity : ComponentActivity() {
                                         if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = "Play/Pause",
                                         tint = PrimaryCyan,
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(34.dp)
                                     )
                                 }
 
@@ -409,6 +458,14 @@ class MobilePlayerActivity : ComponentActivity() {
                                     userActionCount++
                                 }) {
                                     Icon(Icons.Default.Forward10, contentDescription = "+10s", tint = Color.White)
+                                }
+
+                                IconButton(onClick = {
+                                    playNextVideo()
+                                    quickSeekFeedback = "⏭ Next Video"
+                                    userActionCount++
+                                }) {
+                                    Icon(Icons.Default.SkipNext, contentDescription = "Next Video", tint = Color.White, modifier = Modifier.size(28.dp))
                                 }
                             }
 
@@ -421,6 +478,37 @@ class MobilePlayerActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun playNextVideo() {
+        if (playlistUrls.isNotEmpty() && currentPlaylistIndex + 1 < playlistUrls.size) {
+            currentPlaylistIndex++
+            val nextUrl = playlistUrls[currentPlaylistIndex]
+            val nextTitle = playlistTitles.getOrNull(currentPlaylistIndex) ?: "Next Video"
+            streamUrl = nextUrl
+            videoTitle = nextTitle
+            playbackManager.playMedia(nextUrl, nextTitle, 0L)
+        } else {
+            playbackManager.seekTo(playbackManager.playbackState.value.durationMs)
+        }
+    }
+
+    private fun playPreviousVideo() {
+        val curPos = playbackManager.playbackState.value.currentPositionMs
+        if (curPos > 5000L) {
+            playbackManager.seekTo(0L)
+            return
+        }
+        if (playlistUrls.isNotEmpty() && currentPlaylistIndex > 0) {
+            currentPlaylistIndex--
+            val prevUrl = playlistUrls[currentPlaylistIndex]
+            val prevTitle = playlistTitles.getOrNull(currentPlaylistIndex) ?: "Previous Video"
+            streamUrl = prevUrl
+            videoTitle = prevTitle
+            playbackManager.playMedia(prevUrl, prevTitle, 0L)
+        } else {
+            playbackManager.seekTo(0L)
         }
     }
 
@@ -450,5 +538,8 @@ class MobilePlayerActivity : ComponentActivity() {
         const val EXTRA_STREAM_URL = "extra_stream_url"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_START_POS = "extra_start_pos"
+        const val EXTRA_PLAYLIST_URLS = "extra_playlist_urls"
+        const val EXTRA_PLAYLIST_TITLES = "extra_playlist_titles"
+        const val EXTRA_PLAYLIST_INDEX = "extra_playlist_index"
     }
 }

@@ -171,7 +171,11 @@ public struct DownloadsView: View {
             set: { if !$0 { activeStreamUrl = nil } }
         )) {
             if let url = activeStreamUrl {
-                VideoPlayerView(streamUrl: url, title: activeStreamTitle)
+                let playlist = episodes.compactMap { ep -> (String, String)? in
+                    guard let epUrl = ep.streamUrl else { return nil }
+                    return (epUrl, ep.cleanName)
+                }
+                VideoPlayerView(streamUrl: url, title: activeStreamTitle, playlist: playlist)
             }
         }
     }

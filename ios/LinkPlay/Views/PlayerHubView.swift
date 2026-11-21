@@ -132,7 +132,8 @@ public struct PlayerHubView: View {
         }
         .sheet(item: $selectedMovie) { movie in
             let streamUrl = movie.streamUrl ?? "\(api.baseUrl)/files/\(movie.name)"
-            VideoPlayerView(streamUrl: streamUrl, title: movie.cleanTitle)
+            let playlist = movies.map { ($0.streamUrl ?? "\(api.baseUrl)/files/\($0.name)", $0.cleanTitle) }
+            VideoPlayerView(streamUrl: streamUrl, title: movie.cleanTitle, playlist: playlist)
         }
     }
     

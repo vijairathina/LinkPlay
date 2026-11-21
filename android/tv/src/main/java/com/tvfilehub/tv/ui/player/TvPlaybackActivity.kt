@@ -41,6 +41,10 @@ class TvPlaybackActivity : ComponentActivity() {
     private var videoTitle: String = ""
     private var initialSeekMs: Long = 0L
 
+    private var playlistUrls = ArrayList<String>()
+    private var playlistTitles = ArrayList<String>()
+    private var currentPlaylistIndex: Int = 0
+
     private val isOsdVisible = mutableStateOf(true)
     private val seekFeedbackText = mutableStateOf<String?>(null)
     private val aspectFeedbackText = mutableStateOf<String?>(null)
@@ -56,11 +60,46 @@ class TvPlaybackActivity : ComponentActivity() {
         streamUrl = intent.getStringExtra(EXTRA_STREAM_URL) ?: ""
         videoTitle = intent.getStringExtra(EXTRA_TITLE) ?: "TV Video Stream"
         initialSeekMs = intent.getLongExtra(EXTRA_START_POS, 0L)
+        playlistUrls = intent.getStringArrayListExtra(EXTRA_PLAYLIST_URLS) ?: arrayListOf()
+        playlistTitles = intent.getStringArrayListExtra(EXTRA_PLAYLIST_TITLES) ?: arrayListOf()
+        currentPlaylistIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, 0)
 
         playbackManager = MediaPlaybackManager(this)
 
         if (streamUrl.isNotBlank()) {
             playbackManager.playMedia(streamUrl, videoTitle, initialSeekMs)
+        }
+
+        // Asynchronously populate playlist from available movies if not explicitly provided
+        lifecycleScope.launch {
+            try {
+                if (playlistUrls.isEmpty()) {
+                    TvApp.instance.mediaRepository.getAvailableMovies().collect { result ->
+                        if (result is com.tvfilehub.core.common.AppResult.Success) {
+                            val movies = result.data
+                            if (movies.isNotEmpty() && playlistUrls.isEmpty()) {
+                                val urls = ArrayList<String>()
+                                val titles = ArrayList<String>()
+                                movies.forEach { m ->
+                                    val u = m.streamUrl ?: ""
+                                    if (u.isNotBlank()) {
+                                        urls.add(u)
+                                        titles.add(m.cleanTitle)
+                                    }
+                                }
+                                if (urls.isNotEmpty()) {
+                                    playlistUrls = urls
+                                    playlistTitles = titles
+                                    val foundIdx = playlistUrls.indexOfFirst { it == streamUrl || it.contains(streamUrl) }
+                                    if (foundIdx >= 0) {
+                                        currentPlaylistIndex = foundIdx
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {}
         }
 
         scheduleOsdAutoHide()
@@ -158,17 +197,51 @@ class TvPlaybackActivity : ComponentActivity() {
                             }
                         }
 
-                        // Center Play Indicator
+                        // Center Play Controls: Previous, Play/Pause, Next
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (playbackState.isBuffering) {
                                 CircularProgressIndicator(color = TvPrimary, strokeWidth = 4.dp)
                             } else {
-                                Icon(
-                                    if (playbackState.isPlaying) Icons.Default.PlayCircle else Icons.Default.PauseCircle,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.8f),
-                                    modifier = Modifier.size(72.dp)
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        onClick = { playPreviousVideo() },
+                                        modifier = Modifier.size(56.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SkipPrevious,
+                                            contentDescription = "Previous Video",
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = { playbackManager.togglePlayPause() },
+                                        modifier = Modifier.size(80.dp)
+                                    ) {
+                                        Icon(
+                                            if (playbackState.isPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
+                                            contentDescription = "Play/Pause",
+                                            tint = TvPrimary,
+                                            modifier = Modifier.size(72.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = { playNextVideo() },
+                                        modifier = Modifier.size(56.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SkipNext,
+                                            contentDescription = "Next Video",
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -201,7 +274,7 @@ class TvPlaybackActivity : ComponentActivity() {
                                 )
 
                                 Text(
-                                    text = "◄ / ► Seek 10s • [OK] Play/Pause • [Return] Exit",
+                                    text = "◄ / ► Seek 10s • [OK] Play/Pause • [⏮] / [⏭] Prev/Next Video • [BACK] Exit",
                                     color = Color.LightGray,
                                     fontSize = 14.sp
                                 )
@@ -210,6 +283,41 @@ class TvPlaybackActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun playNextVideo() {
+        if (playlistUrls.isNotEmpty() && currentPlaylistIndex + 1 < playlistUrls.size) {
+            currentPlaylistIndex++
+            val nextUrl = playlistUrls[currentPlaylistIndex]
+            val nextTitle = playlistTitles.getOrNull(currentPlaylistIndex) ?: "Next Video"
+            streamUrl = nextUrl
+            videoTitle = nextTitle
+            playbackManager.playMedia(nextUrl, nextTitle, 0L)
+            showSeekFeedback("⏭ $nextTitle")
+        } else {
+            showSeekFeedback("End of Playlist")
+        }
+    }
+
+    private fun playPreviousVideo() {
+        val curPos = playbackManager.playbackState.value.currentPositionMs
+        if (curPos > 5000L) {
+            playbackManager.seekTo(0L)
+            showSeekFeedback("Restarting Video")
+            return
+        }
+        if (playlistUrls.isNotEmpty() && currentPlaylistIndex > 0) {
+            currentPlaylistIndex--
+            val prevUrl = playlistUrls[currentPlaylistIndex]
+            val prevTitle = playlistTitles.getOrNull(currentPlaylistIndex) ?: "Previous Video"
+            streamUrl = prevUrl
+            videoTitle = prevTitle
+            playbackManager.playMedia(prevUrl, prevTitle, 0L)
+            showSeekFeedback("⏮ $prevTitle")
+        } else {
+            playbackManager.seekTo(0L)
+            showSeekFeedback("Restarting Video")
         }
     }
 
@@ -225,6 +333,14 @@ class TvPlaybackActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                 playbackManager.seekForward(10000)
                 showSeekFeedback("+10s")
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD, KeyEvent.KEYCODE_P -> {
+                playPreviousVideo()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_STEP_FORWARD, KeyEvent.KEYCODE_N -> {
+                playNextVideo()
                 true
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
@@ -303,5 +419,8 @@ class TvPlaybackActivity : ComponentActivity() {
         const val EXTRA_STREAM_URL = "extra_stream_url"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_START_POS = "extra_start_pos"
+        const val EXTRA_PLAYLIST_URLS = "extra_playlist_urls"
+        const val EXTRA_PLAYLIST_TITLES = "extra_playlist_titles"
+        const val EXTRA_PLAYLIST_INDEX = "extra_playlist_index"
     }
 }

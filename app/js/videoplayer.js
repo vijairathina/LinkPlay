@@ -350,6 +350,9 @@ window.VideoPlayer = (function() {
 
             const playAction = () => {
                 console.log('[VideoPlayer] Playing completed movie from RPi:', movie.stream_url);
+                currentlyPlayingMovie = movie;
+                currentlyPlayingSeriesItem = null;
+                currentlyPlayingEpisode = null;
                 if (window.FileReceiver && window.FileReceiver.showToast) {
                     window.FileReceiver.showToast(`Starting: ${title}...`);
                 }
@@ -1057,6 +1060,7 @@ window.VideoPlayer = (function() {
 
     let currentlyPlayingSeriesItem = null;
     let currentlyPlayingEpisode = null;
+    let currentlyPlayingMovie = null;
 
     function checkTorrentEpisodes(item) {
         if (!item || item.episodesChecked) return;
@@ -1230,6 +1234,104 @@ window.VideoPlayer = (function() {
         return Boolean(matched && matched.episodes && matched.episodes.length > 1);
     }
 
+    function playNextVideo() {
+        // 1. If currently playing an episode from a multi-file series:
+        if (currentlyPlayingSeriesItem && currentlyPlayingSeriesItem.episodes && currentlyPlayingSeriesItem.episodes.length > 0) {
+            const eps = currentlyPlayingSeriesItem.episodes;
+            const curEpName = currentlyPlayingEpisode ? currentlyPlayingEpisode.name : window.Player.getCurrentTitle();
+            let idx = eps.findIndex(e => e.name === curEpName || (curEpName && curEpName.includes(e.name)));
+            if (idx !== -1 && idx + 1 < eps.length) {
+                playSpecificEpisode(currentlyPlayingSeriesItem, eps[idx + 1]);
+                return true;
+            }
+        }
+
+        // 2. Otherwise, check available movies list:
+        if (rpiAvailableMovies && rpiAvailableMovies.length > 0) {
+            const curTitle = (window.Player.getCurrentTitle() || '').toLowerCase();
+            let idx = -1;
+            if (currentlyPlayingMovie) {
+                idx = rpiAvailableMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
+            }
+            if (idx === -1) {
+                idx = rpiAvailableMovies.findIndex(m => {
+                    const mTitle = (m.clean_title || m.cleanTitle || m.name || '').toLowerCase();
+                    return curTitle && (curTitle.includes(mTitle) || mTitle.includes(curTitle));
+                });
+            }
+            if (idx !== -1 && idx + 1 < rpiAvailableMovies.length) {
+                const nextMovie = rpiAvailableMovies[idx + 1];
+                currentlyPlayingMovie = nextMovie;
+                currentlyPlayingSeriesItem = null;
+                currentlyPlayingEpisode = null;
+                const title = nextMovie.clean_title || nextMovie.cleanTitle || nextMovie.name;
+                if (window.FileReceiver && window.FileReceiver.showToast) {
+                    window.FileReceiver.showToast(`Playing Next: ${title}`);
+                }
+                window.Player.openMedia(nextMovie.stream_url, title);
+                return true;
+            } else if (idx === -1 && rpiAvailableMovies.length > 0) {
+                const nextMovie = rpiAvailableMovies[0];
+                currentlyPlayingMovie = nextMovie;
+                const title = nextMovie.clean_title || nextMovie.cleanTitle || nextMovie.name;
+                window.Player.openMedia(nextMovie.stream_url, title);
+                return true;
+            }
+        }
+
+        if (window.FileReceiver && window.FileReceiver.showToast) {
+            window.FileReceiver.showToast('No next video in playlist');
+        }
+        return false;
+    }
+
+    function playPreviousVideo() {
+        // 1. If currently playing an episode from a series:
+        if (currentlyPlayingSeriesItem && currentlyPlayingSeriesItem.episodes && currentlyPlayingSeriesItem.episodes.length > 0) {
+            const eps = currentlyPlayingSeriesItem.episodes;
+            const curEpName = currentlyPlayingEpisode ? currentlyPlayingEpisode.name : window.Player.getCurrentTitle();
+            let idx = eps.findIndex(e => e.name === curEpName || (curEpName && curEpName.includes(e.name)));
+            if (idx > 0) {
+                playSpecificEpisode(currentlyPlayingSeriesItem, eps[idx - 1]);
+                return true;
+            }
+        }
+
+        // 2. Otherwise, check available movies list:
+        if (rpiAvailableMovies && rpiAvailableMovies.length > 0) {
+            const curTitle = (window.Player.getCurrentTitle() || '').toLowerCase();
+            let idx = -1;
+            if (currentlyPlayingMovie) {
+                idx = rpiAvailableMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
+            }
+            if (idx === -1) {
+                idx = rpiAvailableMovies.findIndex(m => {
+                    const mTitle = (m.clean_title || m.cleanTitle || m.name || '').toLowerCase();
+                    return curTitle && (curTitle.includes(mTitle) || mTitle.includes(curTitle));
+                });
+            }
+            if (idx > 0) {
+                const prevMovie = rpiAvailableMovies[idx - 1];
+                currentlyPlayingMovie = prevMovie;
+                currentlyPlayingSeriesItem = null;
+                currentlyPlayingEpisode = null;
+                const title = prevMovie.clean_title || prevMovie.cleanTitle || prevMovie.name;
+                if (window.FileReceiver && window.FileReceiver.showToast) {
+                    window.FileReceiver.showToast(`Playing Previous: ${title}`);
+                }
+                window.Player.openMedia(prevMovie.stream_url, title);
+                return true;
+            }
+        }
+
+        // If at start or no previous, restart current video
+        window.Player.seekTo(0);
+        if (window.FileReceiver && window.FileReceiver.showToast) {
+            window.FileReceiver.showToast('Restarting video from start');
+        }
+        return true;
+    }
+
     function setupDialogEvents() {
         const episodesCloseBtn = document.getElementById('episodes-close-btn');
         const settingsCloseBtn = document.getElementById('settings-close-btn');
@@ -1273,7 +1375,9 @@ window.VideoPlayer = (function() {
         cleanTorrentTitle: cleanTorrentTitle,
         openEpisodesDialog: openEpisodesDialog,
         openEpisodesDialogForCurrent: openEpisodesDialogForCurrent,
-        hasMultipleEpisodes: hasMultipleEpisodes
+        hasMultipleEpisodes: hasMultipleEpisodes,
+        playNextVideo: playNextVideo,
+        playPreviousVideo: playPreviousVideo
     };
 })();
 

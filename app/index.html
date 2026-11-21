@@ -442,12 +442,27 @@
                 </div>
 
                 <div class="osd-controls-row">
+                    <div class="osd-playback-controls" style="display:flex; align-items:center; gap:12px;">
+                        <button class="osd-btn focusable" id="osd-prev-video-btn" tabindex="0" title="Previous Video">
+                            <span>⏮</span>
+                            <span>Prev Video</span>
+                        </button>
+                        <button class="osd-btn focusable" id="osd-play-pause-btn" tabindex="0" title="Play / Pause" style="background:rgba(0, 242, 254, 0.2); border-color:var(--primary-cyan);">
+                            <span id="osd-play-pause-icon">⏯</span>
+                            <span id="osd-play-pause-label">Pause</span>
+                        </button>
+                        <button class="osd-btn focusable" id="osd-next-video-btn" tabindex="0" title="Next Video">
+                            <span>Next Video</span>
+                            <span>⏭</span>
+                        </button>
+                    </div>
+
                     <div style="display:flex; align-items:center; gap:16px;">
                         <div class="osd-status-tag" id="osd-status-tag">Playing</div>
                         <div class="osd-seek-feedback" id="osd-seek-feedback" style="display:none;"></div>
                     </div>
                     <div class="osd-hint-text" style="font-size:14px; color:var(--text-muted);">
-                        ◄ / ► Seek 10s • [Enter] Play/Pause • ▲ / ▼ Navigate • [Return] Exit
+                        ◄ / ► Seek 10s • [Enter] Play/Pause • [P] / [N] Prev/Next Video • [Return] Exit
                     </div>
                 </div>
             </div>

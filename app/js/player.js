@@ -1083,7 +1083,33 @@ window.Player = (function() {
     }
 
     function updatePlayPauseIcon() {
-        // Status tag reflects Play / Pause state
+        const icon = document.getElementById('osd-play-pause-icon');
+        const label = document.getElementById('osd-play-pause-label');
+        if (icon) icon.textContent = isPlaying ? '⏸' : '▶';
+        if (label) label.textContent = isPlaying ? 'Pause' : 'Play';
+    }
+
+    function playNextMedia() {
+        if (window.VideoPlayer && window.VideoPlayer.playNextVideo) {
+            return window.VideoPlayer.playNextVideo();
+        }
+        return false;
+    }
+
+    function playPreviousMedia() {
+        // If elapsed more than 7 seconds, jump to start first
+        if (currentTimeSec > 7) {
+            seekTo(0);
+            if (window.FileReceiver && window.FileReceiver.showToast) {
+                window.FileReceiver.showToast('Restarting video from start');
+            }
+            return true;
+        }
+        if (window.VideoPlayer && window.VideoPlayer.playPreviousVideo) {
+            return window.VideoPlayer.playPreviousVideo();
+        }
+        seekTo(0);
+        return true;
     }
 
     function updateStatusTag(status) {
@@ -1282,8 +1308,21 @@ window.Player = (function() {
         const aspectBtn = document.getElementById('osd-aspect-btn');
         const subsBtn = document.getElementById('osd-subs-btn');
         const closeBtn = document.getElementById('osd-close-btn');
+        const prevBtn = document.getElementById('osd-prev-video-btn');
+        const playPauseBtn = document.getElementById('osd-play-pause-btn');
+        const nextBtn = document.getElementById('osd-next-video-btn');
         const timelineBox = document.getElementById('osd-timeline-box');
         const scrubberTrack = document.querySelector('.osd-scrubber-track');
+
+        if (prevBtn) prevBtn.addEventListener('click', function() {
+            playPreviousMedia();
+        });
+        if (playPauseBtn) playPauseBtn.addEventListener('click', function() {
+            togglePlayPause();
+        });
+        if (nextBtn) nextBtn.addEventListener('click', function() {
+            playNextMedia();
+        });
 
         if (episodesBtn) episodesBtn.addEventListener('click', function() {
             if (window.VideoPlayer && window.VideoPlayer.openEpisodesDialogForCurrent) {
@@ -1423,6 +1462,8 @@ window.Player = (function() {
         getCurrentTitle: function() { return currentTitle; },
         loadSubtitle: loadSubtitle,
         toggleAspectRatio: toggleAspectRatio,
-        applyAspectRatio: applyAspectRatio
+        applyAspectRatio: applyAspectRatio,
+        playNextMedia: playNextMedia,
+        playPreviousMedia: playPreviousMedia
     };
 })();

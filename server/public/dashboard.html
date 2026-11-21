@@ -1413,7 +1413,15 @@
                 </div>
             </div>
             <div class="video-modal-footer">
-                <div style="font-size: 11px; color: var(--text-muted);" id="modal-stream-url-label">Direct Stream</div>
+                <div class="video-modal-nav-controls" style="display: flex; align-items: center; gap: 8px;">
+                    <button class="btn-refresh" id="btn-modal-prev" title="Previous Video" style="padding: 6px 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <span>⏮</span> <span>Prev Video</span>
+                    </button>
+                    <button class="btn-refresh" id="btn-modal-next" title="Next Video" style="padding: 6px 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <span>Next Video</span> <span>⏭</span>
+                    </button>
+                    <span style="font-size: 11px; color: var(--text-muted); margin-left: 8px;" id="modal-stream-url-label">Direct Stream</span>
+                </div>
                 <div class="video-modal-actions">
                     <button class="btn-refresh" id="btn-copy-stream-link">📋 Copy Link</button>
                     <a href="#" target="_blank" class="btn-refresh" id="btn-open-external">↗ Open in Tab</a>
@@ -1543,7 +1551,45 @@
             });
         }
 
-        function openVideoModal(url, title) {
+        let currentModalPlaylist = [];
+        let currentModalIndex = 0;
+
+        function updateModalNavButtons() {
+            const btnPrev = document.getElementById('btn-modal-prev');
+            const btnNext = document.getElementById('btn-modal-next');
+            if (btnPrev) {
+                btnPrev.disabled = (currentModalIndex <= 0);
+                btnPrev.style.opacity = (currentModalIndex <= 0) ? '0.4' : '1';
+            }
+            if (btnNext) {
+                btnNext.disabled = (currentModalIndex >= currentModalPlaylist.length - 1);
+                btnNext.style.opacity = (currentModalIndex >= currentModalPlaylist.length - 1) ? '0.4' : '1';
+            }
+        }
+
+        function playModalNext() {
+            if (currentModalPlaylist && currentModalIndex + 1 < currentModalPlaylist.length) {
+                currentModalIndex++;
+                const next = currentModalPlaylist[currentModalIndex];
+                openVideoModal(next.url, next.title, currentModalPlaylist, currentModalIndex);
+            }
+        }
+
+        function playModalPrevious() {
+            if (videoElement.currentTime > 5) {
+                videoElement.currentTime = 0;
+                return;
+            }
+            if (currentModalPlaylist && currentModalIndex > 0) {
+                currentModalIndex--;
+                const prev = currentModalPlaylist[currentModalIndex];
+                openVideoModal(prev.url, prev.title, currentModalPlaylist, currentModalIndex);
+            } else {
+                videoElement.currentTime = 0;
+            }
+        }
+
+        function openVideoModal(url, title, playlist, index) {
             activeVideoUrl = url;
             videoTitle.textContent = title || 'Playing Video';
             if (bufferingOverlay) bufferingOverlay.style.display = url.includes(':8889') ? 'flex' : 'none';
@@ -1552,8 +1598,32 @@
             document.getElementById('modal-stream-url-label').textContent = url;
             btnOpenExternal.href = url;
             videoModal.style.display = 'flex';
+
+            if (playlist && Array.isArray(playlist) && playlist.length > 0) {
+                currentModalPlaylist = playlist;
+                currentModalIndex = (typeof index === 'number') ? index : playlist.findIndex(p => p.url === url);
+                if (currentModalIndex === -1) currentModalIndex = 0;
+            } else {
+                if (lastDashboardData && Array.isArray(lastDashboardData.available_movies) && lastDashboardData.available_movies.length > 0) {
+                    currentModalPlaylist = lastDashboardData.available_movies.map(m => ({
+                        url: m.stream_url || `/files/${encodeURIComponent(m.name)}`,
+                        title: m.clean_title || m.cleanTitle || m.name
+                    }));
+                    currentModalIndex = currentModalPlaylist.findIndex(p => p.url === url || (url && url.includes(p.url)));
+                    if (currentModalIndex === -1) currentModalIndex = 0;
+                } else {
+                    currentModalPlaylist = [{ url: url, title: title }];
+                    currentModalIndex = 0;
+                }
+            }
+            updateModalNavButtons();
             videoElement.play().catch(() => {});
         }
+
+        const btnModalPrev = document.getElementById('btn-modal-prev');
+        const btnModalNext = document.getElementById('btn-modal-next');
+        if (btnModalPrev) btnModalPrev.addEventListener('click', playModalPrevious);
+        if (btnModalNext) btnModalNext.addEventListener('click', playModalNext);
 
         function closeVideoModal() {
             videoElement.pause();

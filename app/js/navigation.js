@@ -42,6 +42,12 @@ window.Navigation = (function() {
         FAST_FORWARD: 417,
         REWIND: 412,
         PLAY_PAUSE: 10252,
+        PREVIOUS: 10232,
+        NEXT: 10233,
+        KEY_P: 80,
+        KEY_N: 78,
+        BRACKET_LEFT: 219,
+        BRACKET_RIGHT: 221,
         RED: 403,
         GREEN: 404,
         YELLOW: 405,
@@ -73,6 +79,8 @@ window.Navigation = (function() {
                 'MediaFastForward',
                 'MediaRewind',
                 'MediaPlayPause',
+                'MediaTrackPrevious',
+                'MediaTrackNext',
                 'ColorF0Red',
                 'ColorF1Green',
                 'ColorF2Yellow',
@@ -894,6 +902,16 @@ window.Navigation = (function() {
             window.Player.seekRelative(-15);
             return true;
         }
+        if (keyCode === KEY_CODES.PREVIOUS || keyCode === KEY_CODES.KEY_P || keyCode === KEY_CODES.BRACKET_LEFT) {
+            e.preventDefault();
+            window.Player.playPreviousMedia();
+            return true;
+        }
+        if (keyCode === KEY_CODES.NEXT || keyCode === KEY_CODES.KEY_N || keyCode === KEY_CODES.BRACKET_RIGHT) {
+            e.preventDefault();
+            window.Player.playNextMedia();
+            return true;
+        }
         if (keyCode === KEY_CODES.RETURN || keyCode === KEY_CODES.BACKSPACE || keyCode === KEY_CODES.ESCAPE) {
             e.preventDefault();
             window.Player.close();
@@ -935,7 +953,9 @@ window.Navigation = (function() {
                     return true;
                 case KEY_CODES.DOWN:
                     e.preventDefault();
-                    return true; // Stay on timeline
+                    const playPauseBtn = document.getElementById('osd-play-pause-btn') || document.getElementById('osd-prev-video-btn');
+                    if (playPauseBtn) setFocus(playPauseBtn);
+                    return true;
                 case KEY_CODES.ENTER:
                     e.preventDefault();
                     window.Player.togglePlayPause();
@@ -943,7 +963,45 @@ window.Navigation = (function() {
             }
         }
 
-        // 2. Focus is on TOP ACTION BUTTONS (Subtitles, Aspect, Exit)
+        // 2. Focus is on PLAYBACK CONTROLS (Prev Video, Play/Pause, Next Video)
+        const isPlaybackCtrl = currentFocusedElement && currentFocusedElement.closest('.osd-playback-controls');
+        if (isPlaybackCtrl) {
+            switch (keyCode) {
+                case KEY_CODES.UP:
+                    e.preventDefault();
+                    if (timelineBox) setFocus(timelineBox);
+                    return true;
+                case KEY_CODES.DOWN:
+                    e.preventDefault();
+                    return true;
+                case KEY_CODES.LEFT:
+                    e.preventDefault();
+                    if (currentFocusedElement.id === 'osd-next-video-btn') {
+                        const playBtn = document.getElementById('osd-play-pause-btn');
+                        if (playBtn) setFocus(playBtn);
+                    } else if (currentFocusedElement.id === 'osd-play-pause-btn') {
+                        const prevBtn = document.getElementById('osd-prev-video-btn');
+                        if (prevBtn) setFocus(prevBtn);
+                    }
+                    return true;
+                case KEY_CODES.RIGHT:
+                    e.preventDefault();
+                    if (currentFocusedElement.id === 'osd-prev-video-btn') {
+                        const playBtn = document.getElementById('osd-play-pause-btn');
+                        if (playBtn) setFocus(playBtn);
+                    } else if (currentFocusedElement.id === 'osd-play-pause-btn') {
+                        const nextBtn = document.getElementById('osd-next-video-btn');
+                        if (nextBtn) setFocus(nextBtn);
+                    }
+                    return true;
+                case KEY_CODES.ENTER:
+                    e.preventDefault();
+                    currentFocusedElement.click();
+                    return true;
+            }
+        }
+
+        // 3. Focus is on TOP ACTION BUTTONS (Subtitles, Aspect, Exit)
         const isTopAction = currentFocusedElement && currentFocusedElement.closest('.osd-top-actions');
         if (isTopAction) {
             switch (keyCode) {

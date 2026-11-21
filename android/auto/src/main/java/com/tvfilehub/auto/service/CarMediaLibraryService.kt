@@ -199,7 +199,20 @@ class CarMediaLibraryService : MediaLibraryService() {
                 val updatedItems = resolveMediaItems(mediaItems)
                 serviceScope.launch(Dispatchers.Main) {
                     player?.let { p ->
-                        p.setMediaItems(updatedItems, startIndex, startPositionMs)
+                        var finalItems = updatedItems
+                        var finalIdx = startIndex
+                        if (updatedItems.size == 1) {
+                            val singleUri = updatedItems[0].localConfiguration?.uri?.toString() ?: updatedItems[0].mediaId
+                            val allMovies = withContext(Dispatchers.IO) { fetchCompletedMediaItems() }
+                            val found = allMovies.indexOfFirst {
+                                it.localConfiguration?.uri?.toString() == singleUri || it.mediaId == singleUri
+                            }
+                            if (found >= 0) {
+                                finalItems = allMovies.toMutableList()
+                                finalIdx = found
+                            }
+                        }
+                        p.setMediaItems(finalItems, finalIdx, startPositionMs)
                         p.prepare()
                         p.playWhenReady = true
                     }
