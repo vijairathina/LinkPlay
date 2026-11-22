@@ -257,15 +257,20 @@ fun SettingsScreen() {
                         color = TextPrimary
                     )
                     Text(
-                        text = "Enter the local network IP of the Server companion host",
+                        text = "Enter IP (LAN: 192.168.0.14 / Tailscale: 100.68.187.96) or Hostname (newtechnify). Optional port :8080",
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = serverIp,
-                        onValueChange = { serverIp = it },
-                        label = { Text("Server Host IP") },
+                        onValueChange = {
+                            serverIp = it
+                            isSavedToastVisible = false
+                        },
+                        label = { Text("Server IP or Hostname") },
+                        placeholder = { Text("newtechnify or 192.168.0.14") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = PrimaryCyan,
@@ -274,21 +279,49 @@ fun SettingsScreen() {
                             unfocusedTextColor = TextPrimary
                         )
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SuggestionChip(
+                            onClick = {
+                                serverIp = "newtechnify"
+                                isSavedToastVisible = false
+                            },
+                            label = { Text("newtechnify", fontSize = 11.sp) }
+                        )
+                        SuggestionChip(
+                            onClick = {
+                                serverIp = "192.168.0.14"
+                                isSavedToastVisible = false
+                            },
+                            label = { Text("192.168.0.14", fontSize = 11.sp) }
+                        )
+                        SuggestionChip(
+                            onClick = {
+                                serverIp = "100.68.187.96"
+                                isSavedToastVisible = false
+                            },
+                            label = { Text("100.68.187.96", fontSize = 11.sp) }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = {
-                            prefs.edit().putString(Constants.PREF_KEY_SERVER_IP, serverIp.trim()).apply()
-                            ApiClient.updateServerAddress(serverIp.trim())
+                            val trimmed = serverIp.trim()
+                            prefs.edit().putString(Constants.PREF_KEY_SERVER_IP, trimmed).apply()
+                            ApiClient.updateServerAddress(trimmed)
                             isSavedToastVisible = true
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryCyan),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Save Server IP", color = DarkBackground)
+                        Text("Save Server Address", color = DarkBackground)
                     }
                     if (isSavedToastVisible) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "✓ Server IP updated successfully!", color = SuccessGreen, fontSize = 12.sp)
+                        Text(text = "✓ Active Address: ${ApiClient.getBaseUrl()}", color = SuccessGreen, fontSize = 12.sp)
                     }
                 }
             }

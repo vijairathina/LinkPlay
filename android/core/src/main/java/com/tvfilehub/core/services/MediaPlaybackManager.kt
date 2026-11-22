@@ -280,14 +280,15 @@ class MediaPlaybackManager(
     private fun sanitizeMediaUrl(rawUrl: String): String {
         var url = rawUrl.trim()
         val currentHost = ApiClient.hostInterceptor.getServerHost().ifBlank { Constants.DEFAULT_SERVER_HOST }
-        if (url.contains("://newtechnify:", ignoreCase = true)) {
-            url = url.replace("://newtechnify:", "://$currentHost:", ignoreCase = true)
-        } else if (url.contains("://newtechnify.local:", ignoreCase = true)) {
-            url = url.replace("://newtechnify.local:", "://$currentHost:", ignoreCase = true)
-        } else if (url.contains("://localhost:", ignoreCase = true)) {
-            url = url.replace("://localhost:", "://$currentHost:", ignoreCase = true)
-        } else if (url.contains("://127.0.0.1:", ignoreCase = true)) {
-            url = url.replace("://127.0.0.1:", "://$currentHost:", ignoreCase = true)
+        val knownAliases = listOf("192.168.0.14", "100.68.187.96", "newtechnify", "newtechnify.local", "localhost", "127.0.0.1")
+        for (alias in knownAliases) {
+            if (!alias.equals(currentHost, ignoreCase = true)) {
+                if (url.contains("://$alias:", ignoreCase = true)) {
+                    url = url.replace("://$alias:", "://$currentHost:", ignoreCase = true)
+                } else if (url.contains("://$alias/", ignoreCase = true)) {
+                    url = url.replace("://$alias/", "://$currentHost/", ignoreCase = true)
+                }
+            }
         }
         if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
             url = url.replace(" ", "%20")

@@ -38,14 +38,8 @@ class PhoneApp : Application() {
 
         serverHealthTracker = ServerHealthTracker()
         val prefs = getSharedPreferences("tvfilehub_prefs", Context.MODE_PRIVATE)
-        val savedServerIp = prefs.getString(Constants.PREF_KEY_SERVER_IP, Constants.DEFAULT_SERVER_HOST) ?: Constants.DEFAULT_SERVER_HOST
-        val effectiveIp = if (savedServerIp.equals("newtechnify", ignoreCase = true) || savedServerIp.equals("newtechnify.local", ignoreCase = true)) {
-            prefs.edit().putString(Constants.PREF_KEY_SERVER_IP, Constants.DEFAULT_SERVER_HOST).apply()
-            Constants.DEFAULT_SERVER_HOST
-        } else {
-            savedServerIp
-        }
-        ApiClient.updateServerAddress(effectiveIp)
+        val savedServerAddress = prefs.getString(Constants.PREF_KEY_SERVER_IP, Constants.DEFAULT_SERVER_HOST) ?: Constants.DEFAULT_SERVER_HOST
+        ApiClient.updateServerAddress(savedServerAddress)
 
         val isManualOffline = prefs.getBoolean("pref_manual_offline_mode", false)
         serverHealthTracker.setManualOffline(isManualOffline)

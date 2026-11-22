@@ -1,6 +1,8 @@
 package com.tvfilehub.core.services
 
 import android.content.Context
+import com.tvfilehub.core.common.Constants
+import com.tvfilehub.core.network.ApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,9 +21,9 @@ sealed class DownloadState {
 
 object DirectMediaDownloader {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+    private val client = ApiClient.okHttpClient.newBuilder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
     fun downloadMediaFile(
@@ -35,7 +37,20 @@ object DirectMediaDownloader {
             val destination = File(targetDir, fileName)
             val tempFile = File(targetDir, "$fileName.downloading")
 
-            val request = Request.Builder().url(url).build()
+            var cleanUrl = url.trim()
+            val currentHost = ApiClient.hostInterceptor.getServerHost().ifBlank { Constants.DEFAULT_SERVER_HOST }
+            val knownAliases = listOf("192.168.0.14", "100.68.187.96", "newtechnify", "newtechnify.local", "localhost", "127.0.0.1")
+            for (alias in knownAliases) {
+                if (!alias.equals(currentHost, ignoreCase = true)) {
+                    if (cleanUrl.contains("://$alias:", ignoreCase = true)) {
+                        cleanUrl = cleanUrl.replace("://$alias:", "://$currentHost:", ignoreCase = true)
+                    } else if (cleanUrl.contains("://$alias/", ignoreCase = true)) {
+                        cleanUrl = cleanUrl.replace("://$alias/", "://$currentHost/", ignoreCase = true)
+                    }
+                }
+            }
+
+            val request = Request.Builder().url(cleanUrl).build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     emit(DownloadState.Failed("Server returned HTTP ${response.code}"))

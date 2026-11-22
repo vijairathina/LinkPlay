@@ -297,14 +297,15 @@ class CarMediaLibraryService : MediaLibraryService() {
         return try {
             var trimmed = rawUrl.trim()
             val currentHost = ApiClient.hostInterceptor.getServerHost().ifBlank { com.tvfilehub.core.common.Constants.DEFAULT_SERVER_HOST }
-            if (trimmed.contains("://newtechnify:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://newtechnify:", "://$currentHost:", ignoreCase = true)
-            } else if (trimmed.contains("://newtechnify.local:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://newtechnify.local:", "://$currentHost:", ignoreCase = true)
-            } else if (trimmed.contains("://localhost:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://localhost:", "://$currentHost:", ignoreCase = true)
-            } else if (trimmed.contains("://127.0.0.1:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://127.0.0.1:", "://$currentHost:", ignoreCase = true)
+            val knownAliases = listOf("192.168.0.14", "100.68.187.96", "newtechnify", "newtechnify.local", "localhost", "127.0.0.1")
+            for (alias in knownAliases) {
+                if (!alias.equals(currentHost, ignoreCase = true)) {
+                    if (trimmed.contains("://$alias:", ignoreCase = true)) {
+                        trimmed = trimmed.replace("://$alias:", "://$currentHost:", ignoreCase = true)
+                    } else if (trimmed.contains("://$alias/", ignoreCase = true)) {
+                        trimmed = trimmed.replace("://$alias/", "://$currentHost/", ignoreCase = true)
+                    }
+                }
             }
             if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
                 // Encode spaces in HTTP URLs to prevent IllegalArgumentException in DefaultHttpDataSource
