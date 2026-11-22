@@ -19,6 +19,7 @@ import threading
 import subprocess
 import re
 import shutil
+import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 
@@ -30,10 +31,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(BASE_DIR, 'public')
 UPLOADS_DIR = os.path.join(BASE_DIR, 'uploads')
 DOWNLOADS_DIR = os.path.join(BASE_DIR, 'downloads')
+THUMBNAILS_DIR = os.path.join(BASE_DIR, 'thumbnails')
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 os.makedirs(PUBLIC_DIR, exist_ok=True)
 os.makedirs(DOWNLOADS_DIR, exist_ok=True)
+os.makedirs(THUMBNAILS_DIR, exist_ok=True)
 
 CURRENT_STORAGE_TARGET = "Server Storage"
 MEDIA_TRACKS_CACHE = {}
@@ -742,7 +745,7 @@ def get_media_details(filename_or_path):
         try:
             cmd = [
                 ffprobe_bin, '-v', 'error',
-                '-show_entries', 'stream=index,codec_name,codec_type:stream_tags=language,title:format=duration',
+                '-show_entries', 'stream=index,codec_name,codec_type,duration:stream_tags=language,title,DURATION,duration:format=duration:format_tags=DURATION,duration',
                 '-of', 'json', filepath
             ]
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
@@ -750,11 +753,42 @@ def get_media_details(filename_or_path):
                 data = json.loads(res.stdout)
                 fmt = data.get('format', {})
                 try:
-                    duration = float(fmt.get('duration', 0.0))
+                    duration = float(fmt.get('duration', 0.0) or 0.0)
                 except Exception:
                     duration = 0.0
 
                 streams = data.get('streams', [])
+                if duration <= 0:
+                    for s in streams:
+                        try:
+                            d = float(s.get('duration', 0.0) or 0.0)
+                            if d > 0:
+                                duration = d
+                                break
+                        except Exception: pass
+                        stags = s.get('tags', {})
+                        dtag = stags.get('DURATION') or stags.get('duration')
+                        if dtag and ':' in dtag:
+                            try:
+                                p = dtag.split(':')
+                                if len(p) >= 3:
+                                    val = float(p[0]) * 3600 + float(p[1]) * 60 + float(p[2])
+                                    if val > 0:
+                                        duration = val
+                                        break
+                            except Exception: pass
+                if duration <= 0:
+                    ftags = fmt.get('tags', {})
+                    dtag = ftags.get('DURATION') or ftags.get('duration')
+                    if dtag and ':' in dtag:
+                        try:
+                            p = dtag.split(':')
+                            if len(p) >= 3:
+                                val = float(p[0]) * 3600 + float(p[1]) * 60 + float(p[2])
+                                if val > 0:
+                                    duration = val
+                        except Exception: pass
+
                 audio_idx = 0
                 for s in streams:
                     stype = s.get('codec_type')
@@ -804,11 +838,25 @@ def get_media_details(filename_or_path):
 
     dur_hours = int(duration // 3600)
     dur_mins = int((duration % 3600) // 60)
-    dur_str = f"{dur_hours}h {dur_mins}m" if dur_hours > 0 else (f"{dur_mins}m" if dur_mins > 0 else "")
+    dur_secs = int(duration % 60)
+
+    if dur_hours > 0:
+        dur_str = f"{dur_hours}h {dur_mins:02d}m"
+        dur_hms = f"{dur_hours:02d}:{dur_mins:02d}:{dur_secs:02d}"
+    elif dur_mins > 0:
+        dur_str = f"{dur_mins}m {dur_secs:02d}s"
+        dur_hms = f"00:{dur_mins:02d}:{dur_secs:02d}"
+    elif dur_secs > 0:
+        dur_str = f"{dur_secs}s"
+        dur_hms = f"00:00:{dur_secs:02d}"
+    else:
+        dur_str = "Full Length"
+        dur_hms = "--:--:--"
 
     info = {
         "duration": duration,
-        "duration_formatted": dur_str or "Full Length",
+        "duration_formatted": dur_str,
+        "duration_hms": dur_hms,
         "video_codec": vcodec,
         "audio_tracks": tracks
     }
@@ -817,6 +865,60 @@ def get_media_details(filename_or_path):
     except Exception:
         pass
     return info
+
+def get_video_thumbnail(filepath):
+    """
+    Generates or retrieves a cached JPEG thumbnail for a video file using ffmpeg.
+    Caches the image in THUMBNAILS_DIR based on filename + mtime hash.
+    """
+    if not filepath or not os.path.exists(filepath):
+        return None
+    try:
+        mtime = os.path.getmtime(filepath)
+        fsize = os.path.getsize(filepath)
+        file_hash = hashlib.md5(f"{os.path.basename(filepath)}-{mtime}-{fsize}".encode()).hexdigest()
+        thumb_filename = f"thumb_{file_hash}.jpg"
+        thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename)
+
+        if os.path.exists(thumb_path) and os.path.getsize(thumb_path) > 0:
+            return thumb_path
+
+        ffmpeg_bin = shutil.which('ffmpeg') or 'ffmpeg'
+        seek_sec = "15"
+        cache_key = f"{filepath}_{int(mtime)}_{fsize}"
+        if cache_key in MEDIA_TRACKS_CACHE:
+            dur = MEDIA_TRACKS_CACHE[cache_key].get("duration", 0)
+            if dur > 30:
+                seek_sec = str(int(min(dur * 0.1, 120)))
+
+        cmd = [
+            ffmpeg_bin, '-hide_banner', '-loglevel', 'error', '-y',
+            '-ss', seek_sec,
+            '-i', filepath,
+            '-vframes', '1',
+            '-q:v', '3',
+            '-vf', 'scale=480:-1',
+            thumb_path
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+        if res.returncode == 0 and os.path.exists(thumb_path) and os.path.getsize(thumb_path) > 0:
+            return thumb_path
+
+        cmd_fallback = [
+            ffmpeg_bin, '-hide_banner', '-loglevel', 'error', '-y',
+            '-ss', '1',
+            '-i', filepath,
+            '-vframes', '1',
+            '-q:v', '3',
+            '-vf', 'scale=480:-1',
+            thumb_path
+        ]
+        res2 = subprocess.run(cmd_fallback, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)
+        if res2.returncode == 0 and os.path.exists(thumb_path) and os.path.getsize(thumb_path) > 0:
+            return thumb_path
+    except Exception as e:
+        print(f"[Thumbnail] Generation error for '{filepath}': {e}")
+    return None
 
 def get_media_audio_tracks_fallback(filename_or_path):
     """Fallback EBML / filename tag parsing if ffprobe is unavailable."""
@@ -1934,6 +2036,8 @@ class TorrentStreamManager:
                                     "timestamp": fmtime,
                                     "duration": details.get("duration", 0),
                                     "duration_formatted": details.get("duration_formatted", ""),
+                                    "duration_hms": details.get("duration_hms", "--:--:--"),
+                                    "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(f)}",
                                     "video_codec": details.get("video_codec", "h264"),
                                     "audio_tracks": details.get("audio_tracks", []),
                                     "status": "Completed (Seeding Stopped)",
@@ -1967,6 +2071,8 @@ class TorrentStreamManager:
                                 "timestamp": fmtime,
                                 "duration": details.get("duration", 0),
                                 "duration_formatted": details.get("duration_formatted", ""),
+                                "duration_hms": details.get("duration_hms", "--:--:--"),
+                                "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(f)}",
                                 "video_codec": details.get("video_codec", "h264"),
                                 "audio_tracks": details.get("audio_tracks", []),
                                 "status": "Completed (Direct Server Media)",
@@ -2066,6 +2172,8 @@ class TorrentStreamManager:
                                 "timestamp": fmtime,
                                 "duration": details.get("duration", 0),
                                 "duration_formatted": details.get("duration_formatted", ""),
+                                "duration_hms": details.get("duration_hms", "--:--:--"),
+                                "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(v_base)}",
                                 "video_codec": details.get("video_codec", "h264"),
                                 "audio_tracks": details.get("audio_tracks", []),
                                 "status": "Completed (Seeding Stopped)",
@@ -2126,6 +2234,8 @@ class TorrentStreamManager:
                                     "timestamp": fmtime,
                                     "duration": details.get("duration", 0),
                                     "duration_formatted": details.get("duration_formatted", ""),
+                                    "duration_hms": details.get("duration_hms", "--:--:--"),
+                                    "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(v_base)}",
                                     "video_codec": details.get("video_codec", "h264"),
                                     "audio_tracks": details.get("audio_tracks", []),
                                     "status": "Completed (Seeding Stopped)",
@@ -2205,6 +2315,8 @@ class TorrentStreamManager:
                         "timestamp": dl_mtime,
                         "duration": 0,
                         "duration_formatted": f"Paused ({p_val}%)" if is_p else f"{p_val}% Downloaded",
+                        "duration_hms": "--:--:--",
+                        "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(dl_name)}",
                         "video_codec": "h264",
                         "audio_tracks": [],
                         "status": "Paused" if is_p else ("Downloading & Streaming" if dl.get("is_active_stream") else "Downloading"),
@@ -2409,6 +2521,7 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        import urllib.parse
         path = self.path.split('?')[0]
         norm_path = path.rstrip('/') if path != '/' else '/'
 
@@ -2481,6 +2594,35 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 return
             else:
                 self.send_error(404, 'LinkPlay APK not found on server')
+                return
+
+        # 2.25. Video Thumbnail API (JPEG Image Generation & Cache)
+        elif norm_path == '/api/thumbnail' or norm_path.startswith('/api/thumbnail'):
+            query = urllib.parse.urlparse(self.path).query
+            params = urllib.parse.parse_qs(query)
+            filename = params.get('file', [''])[0]
+            if not filename:
+                self.send_error(400, "Missing file parameter")
+                return
+
+            filepath = find_media_file(filename)
+            if not filepath or not os.path.exists(filepath):
+                self.send_error(404, "File not found")
+                return
+
+            thumb_path = get_video_thumbnail(filepath)
+            if thumb_path and os.path.exists(thumb_path):
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/jpeg')
+                self.send_header('Cache-Control', 'public, max-age=86400')
+                self.send_header('Content-Length', str(os.path.getsize(thumb_path)))
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                with open(thumb_path, 'rb') as f:
+                    shutil.copyfileobj(f, self.wfile)
+                return
+            else:
+                self.send_error(404, "Thumbnail not available")
                 return
 
         # 2.3. Static Assets from PUBLIC_DIR (e.g. icon.png, styles, images)
@@ -2558,13 +2700,19 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 'pipe:1'
             ]
 
-            print(f"[StreamVideo] Streaming '{os.path.basename(filepath)}' track={audio_idx} ({chosen_codec}) start={start_sec}s")
+            details = get_media_details(filepath)
+            total_duration = details.get("duration", 0)
+            print(f"[StreamVideo] Streaming '{os.path.basename(filepath)}' track={audio_idx} ({chosen_codec}) start={start_sec}s (total={total_duration}s)")
             self.send_response(200)
             self.send_header('Content-Type', 'video/mp4')
             self.send_header('Accept-Ranges', 'none')
             self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.send_header('X-Content-Type-Options', 'nosniff')
+            if total_duration > 0:
+                self.send_header('X-Duration-Seconds', str(int(total_duration)))
+                self.send_header('X-Duration-Formatted', str(details.get("duration_formatted", "")))
+                self.send_header('X-Duration-HMS', str(details.get("duration_hms", "")))
             self.end_headers()
 
             proc = None

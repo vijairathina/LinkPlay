@@ -498,6 +498,7 @@
             align-items: center;
             justify-content: center;
             transition: opacity 0.2s ease;
+            z-index: 3;
         }
 
         .rail-card:hover .rail-card-overlay {
@@ -665,6 +666,22 @@
             content: '🎬';
             font-size: 38px;
             opacity: 0.6;
+        }
+
+        .ott-poster-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        .ott-poster-card:hover .ott-poster-img,
+        .rail-card:hover .ott-poster-img {
+            transform: scale(1.06);
         }
 
         .ott-poster-overlay {
@@ -1255,9 +1272,140 @@
         .modal-meta-pills {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             font-size: 11px;
             color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+
+        .modal-meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .modal-meta-pill-stream {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #cbd5e1;
+        }
+
+        .modal-meta-pill-time {
+            background: rgba(0, 242, 254, 0.12);
+            border: 1px solid rgba(0, 242, 254, 0.35);
+            color: #00f2fe;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 700;
+        }
+
+        .modal-meta-pill-finish {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #34d399;
+            font-weight: 700;
+        }
+
+        /* Interactive Timeline Scrubber Bar under Video */
+        .video-modal-timeline {
+            background: #0d0918;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 9px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .timeline-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .timeline-time {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffffff;
+            min-width: 65px;
+        }
+
+        .timeline-time.current {
+            color: #00f2fe;
+            text-align: right;
+        }
+
+        .timeline-time.total {
+            color: #c084fc;
+            text-align: left;
+        }
+
+        .timeline-slider-container {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .timeline-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.16);
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+            margin: 0;
+            transition: height 0.15s ease;
+        }
+
+        .timeline-slider:hover {
+            height: 8px;
+        }
+
+        .timeline-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f2fe;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.85);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .timeline-slider:hover::-webkit-slider-thumb {
+            transform: scale(1.3);
+        }
+
+        .timeline-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f2fe;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.85);
+            cursor: pointer;
+            border: none;
+        }
+
+        .timeline-finish-badge {
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #34d399;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
         .modal-header-actions {
@@ -1731,7 +1879,13 @@
                 <div class="modal-title-wrap">
                     <div class="video-modal-title" id="modal-video-title">Playing Video</div>
                     <div class="modal-meta-pills" id="modal-meta-pills">
-                        <span id="modal-stream-url-label">Direct Stream</span>
+                        <span class="modal-meta-pill modal-meta-pill-stream" id="modal-stream-url-label">Direct Stream</span>
+                        <span class="modal-meta-pill modal-meta-pill-time" id="modal-time-pill" title="Running Time / Total Duration">
+                            ⏱ <span id="modal-running-time">00:00:00</span> / <span id="modal-end-time">--:--:--</span>
+                        </span>
+                        <span class="modal-meta-pill modal-meta-pill-finish" id="modal-finish-pill" title="Estimated Completion Time">
+                            <span id="modal-finish-time">Ends --:--</span>
+                        </span>
                     </div>
                 </div>
                 <div class="modal-header-actions">
@@ -1748,6 +1902,16 @@
                 <div class="buffering-overlay" id="video-buffering-overlay" style="display: none;">
                     <div class="buffering-spinner"></div>
                     <div class="buffering-text" id="buffering-status-text">Buffering Stream...</div>
+                </div>
+            </div>
+            <div class="video-modal-timeline" id="modal-timeline-bar">
+                <div class="timeline-row">
+                    <span class="timeline-time current" id="scrub-current-time">00:00:00</span>
+                    <div class="timeline-slider-container">
+                        <input type="range" class="timeline-slider" id="scrub-slider" min="0" max="100" value="0" step="1">
+                    </div>
+                    <span class="timeline-time total" id="scrub-total-time">--:--:--</span>
+                    <span class="timeline-finish-badge" id="scrub-finish-badge">🏁 Ends --:--</span>
                 </div>
             </div>
             <div class="video-modal-footer">
@@ -1862,10 +2026,92 @@
             }
         }
 
+        let currentTotalDuration = 0;
+        let isDraggingScrubber = false;
+
+        function formatHMS(sec) {
+            if (!sec || isNaN(sec) || sec <= 0) return '00:00:00';
+            const s = Math.floor(sec);
+            const hrs = Math.floor(s / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            if (hrs > 0) {
+                return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `00:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function formatClockTime(date) {
+            if (!date || isNaN(date.getTime())) return '--:--';
+            let hours = date.getHours();
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            return `${hours}:${minutes} ${ampm}`;
+        }
+
+        function updateTimelineDisplay(curSec, totalSec) {
+            const runningElem = document.getElementById('modal-running-time');
+            const endElem = document.getElementById('modal-end-time');
+            const finishElem = document.getElementById('modal-finish-time');
+            const scrubCurrent = document.getElementById('scrub-current-time');
+            const scrubTotal = document.getElementById('scrub-total-time');
+            const scrubFinish = document.getElementById('scrub-finish-badge');
+            const scrubSlider = document.getElementById('scrub-slider');
+
+            const curHms = formatHMS(curSec);
+            if (runningElem) runningElem.textContent = curHms;
+            if (scrubCurrent) scrubCurrent.textContent = curHms;
+
+            if (totalSec > 0) {
+                const totalHms = formatHMS(totalSec);
+                if (endElem) endElem.textContent = totalHms;
+                if (scrubTotal) scrubTotal.textContent = totalHms;
+
+                if (scrubSlider) {
+                    scrubSlider.max = Math.floor(totalSec);
+                    if (!isDraggingScrubber) {
+                        scrubSlider.value = Math.floor(curSec);
+                    }
+                }
+
+                const remainingSec = Math.max(0, totalSec - curSec);
+                const finishDate = new Date(Date.now() + remainingSec * 1000);
+                const finishClockStr = 'Ends ' + formatClockTime(finishDate);
+                if (finishElem) finishElem.textContent = finishClockStr;
+                if (scrubFinish) scrubFinish.textContent = '🏁 ' + finishClockStr;
+            }
+        }
+
+        function seekModalTo(targetSec) {
+            if (!videoElement) return;
+            targetSec = Math.max(0, Math.min(currentTotalDuration > 0 ? currentTotalDuration : targetSec, targetSec));
+            
+            const isRemuxed = activeVideoUrl && activeVideoUrl.includes('/api/stream_video');
+            if (isRemuxed) {
+                const movieName = currentMovieObj ? currentMovieObj.name : (activeVideoUrl.includes('file=') ? decodeURIComponent(activeVideoUrl.split('file=')[1].split('&')[0]) : '');
+                if (movieName) {
+                    currentStartOffset = targetSec;
+                    const newUrl = `/api/stream_video?file=${encodeURIComponent(movieName)}&audio=${currentAudioIndex}&start=${Math.floor(targetSec)}`;
+                    activeVideoUrl = newUrl;
+                    videoElement.src = newUrl;
+                    if (btnOpenExternal) btnOpenExternal.href = newUrl;
+                    videoElement.play().catch(() => {});
+                    updateTimelineDisplay(targetSec, currentTotalDuration);
+                    return;
+                }
+            }
+            
+            videoElement.currentTime = targetSec;
+            updateTimelineDisplay(targetSec, currentTotalDuration);
+        }
+
         function seekModalRelative(sec) {
             if (!videoElement) return;
-            const target = Math.max(0, (videoElement.currentTime || 0) + sec);
-            videoElement.currentTime = target;
+            const cur = currentStartOffset + (videoElement.currentTime || 0);
+            const target = Math.max(0, cur + sec);
+            seekModalTo(target);
         }
 
         function openVideoModal(urlOrName, title, playlist, index, initialAudioIndex) {
@@ -1958,6 +2204,51 @@
                 }
             }
 
+            // Populate Running Time and End Time immediately at starting
+            let totalSec = (movieObj && typeof movieObj.duration === 'number' && movieObj.duration > 0) ? movieObj.duration : 0;
+            let totalHms = (movieObj && movieObj.duration_hms && movieObj.duration_hms !== '--:--:--') 
+                ? movieObj.duration_hms 
+                : (totalSec > 0 ? formatHMS(totalSec) : '--:--:--');
+
+            if (totalSec <= 0 && totalHms !== '--:--:--') {
+                const parts = totalHms.split(':').map(Number);
+                if (parts.length === 3) totalSec = parts[0] * 3600 + parts[1] * 60 + parts[2];
+                else if (parts.length === 2) totalSec = parts[0] * 60 + parts[1];
+            }
+            currentTotalDuration = totalSec;
+            currentStartOffset = 0;
+
+            const runningElem = document.getElementById('modal-running-time');
+            const endElem = document.getElementById('modal-end-time');
+            const finishElem = document.getElementById('modal-finish-time');
+            const scrubCurrent = document.getElementById('scrub-current-time');
+            const scrubTotal = document.getElementById('scrub-total-time');
+            const scrubFinish = document.getElementById('scrub-finish-badge');
+            const scrubSlider = document.getElementById('scrub-slider');
+
+            if (runningElem) runningElem.textContent = '00:00:00';
+            if (scrubCurrent) scrubCurrent.textContent = '00:00:00';
+            if (endElem) endElem.textContent = totalHms;
+            if (scrubTotal) scrubTotal.textContent = totalHms;
+
+            if (totalSec > 0) {
+                const finishDate = new Date(Date.now() + totalSec * 1000);
+                const finishClockStr = 'Ends ' + formatClockTime(finishDate);
+                if (finishElem) finishElem.textContent = finishClockStr;
+                if (scrubFinish) scrubFinish.textContent = '🏁 ' + finishClockStr;
+                if (scrubSlider) {
+                    scrubSlider.max = Math.floor(totalSec);
+                    scrubSlider.value = 0;
+                }
+            } else {
+                if (finishElem) finishElem.textContent = 'Ends --:--';
+                if (scrubFinish) scrubFinish.textContent = '🏁 Ends --:--';
+                if (scrubSlider) {
+                    scrubSlider.max = 100;
+                    scrubSlider.value = 0;
+                }
+            }
+
             updateModalNavButtons();
             videoElement.play().catch(() => {});
         }
@@ -2007,6 +2298,9 @@
             videoElement.pause();
             videoElement.src = '';
             videoModal.style.display = 'none';
+            currentTotalDuration = 0;
+            currentStartOffset = 0;
+            isDraggingScrubber = false;
         }
 
         if (btnCloseModal) btnCloseModal.addEventListener('click', closeVideoModal);
@@ -2023,6 +2317,52 @@
                 navigator.clipboard.writeText(fullUrl)
                     .then(() => showToast('Stream link copied to clipboard!'))
                     .catch(() => showToast('Link: ' + fullUrl));
+            });
+        }
+
+        if (videoElement) {
+            videoElement.addEventListener('timeupdate', () => {
+                if (!isDraggingScrubber) {
+                    const curSec = currentStartOffset + (videoElement.currentTime || 0);
+                    updateTimelineDisplay(curSec, currentTotalDuration);
+                }
+            });
+
+            videoElement.addEventListener('loadedmetadata', () => {
+                if (videoElement.duration && isFinite(videoElement.duration) && videoElement.duration > 0) {
+                    if (currentTotalDuration <= 0) {
+                        currentTotalDuration = videoElement.duration;
+                        updateTimelineDisplay(currentStartOffset + (videoElement.currentTime || 0), currentTotalDuration);
+                    }
+                }
+            });
+
+            videoElement.addEventListener('durationchange', () => {
+                if (videoElement.duration && isFinite(videoElement.duration) && videoElement.duration > 0) {
+                    if (currentTotalDuration <= 0) {
+                        currentTotalDuration = videoElement.duration;
+                        updateTimelineDisplay(currentStartOffset + (videoElement.currentTime || 0), currentTotalDuration);
+                    }
+                }
+            });
+        }
+
+        const scrubSlider = document.getElementById('scrub-slider');
+        if (scrubSlider) {
+            scrubSlider.addEventListener('input', (e) => {
+                isDraggingScrubber = true;
+                const targetSec = parseFloat(e.target.value);
+                const curHms = formatHMS(targetSec);
+                const runningElem = document.getElementById('modal-running-time');
+                const scrubCurrent = document.getElementById('scrub-current-time');
+                if (runningElem) runningElem.textContent = curHms;
+                if (scrubCurrent) scrubCurrent.textContent = curHms;
+            });
+
+            scrubSlider.addEventListener('change', (e) => {
+                isDraggingScrubber = false;
+                const targetSec = parseFloat(e.target.value);
+                seekModalTo(targetSec);
             });
         }
 
@@ -2224,6 +2564,7 @@
                 html += `
                     <div class="rail-card" onclick="openVideoModal('${escapeHtml(m.name)}', '${escapeHtml(titleStr)}')">
                         <div class="rail-card-media">
+                            <img class="ott-poster-img" src="${m.thumbnail_url || ('/api/thumbnail?file=' + encodeURIComponent(m.name))}" alt="${escapeHtml(titleStr)}" loading="lazy" onerror="this.style.display='none'">
                             <span class="ott-corner-badge">${is4k ? '4K' : '1080p'}</span>
                             <div class="rail-card-overlay">
                                 <div class="ott-btn-circle-play">▶</div>
@@ -2423,6 +2764,7 @@
                     html += `
                         <div class="ott-poster-card">
                             <div class="ott-poster-media">
+                                <img class="ott-poster-img" src="${m.thumbnail_url || ('/api/thumbnail?file=' + encodeURIComponent(m.name))}" alt="${escapeHtml(titleStr)}" loading="lazy" onerror="this.style.display='none'">
                                 ${cornerBadge}
                                 <div class="ott-corner-langs">${langChips}${hasMoreLangs}</div>
                                 <div class="ott-poster-overlay">
