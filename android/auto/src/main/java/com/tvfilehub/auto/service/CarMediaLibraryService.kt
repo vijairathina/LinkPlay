@@ -1,6 +1,7 @@
 package com.tvfilehub.auto.service
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -73,9 +74,18 @@ class CarMediaLibraryService : MediaLibraryService() {
             .build()
 
         // 4. Full Video + Audio ExoPlayer Configuration for Android Auto & In-Car Screens
+        val trackSelector = DefaultTrackSelector(this).apply {
+            setParameters(
+                buildUponParameters()
+                    .setPreferredVideoMimeType(null)
+                    .setForceHighestSupportedBitrate(false)
+            )
+        }
+
         val exo = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
+            .setTrackSelector(trackSelector)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -85,6 +95,14 @@ class CarMediaLibraryService : MediaLibraryService() {
             .build()
 
         exo.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                Log.d(TAG, "Car screen: first video frame rendered successfully!")
+            }
+
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                Log.d(TAG, "Car screen video size: ${videoSize.width}x${videoSize.height}")
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "ExoPlayer playback error in car: ${error.errorCodeName} - ${error.message}", error)
             }
@@ -538,6 +556,15 @@ class CarMediaLibraryService : MediaLibraryService() {
 
         var activePlayer: ExoPlayer? = null
             internal set
+
+        fun ensureStarted(context: Context) {
+            try {
+                val intent = Intent(context, CarMediaLibraryService::class.java)
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to start CarMediaLibraryService: ${e.message}")
+            }
+        }
     }
 }
 
