@@ -17,10 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.tvfilehub.core.models.DownloadItem
 import com.tvfilehub.core.models.StorageSource
 import com.tvfilehub.tv.ui.components.TvFocusableCard
+import com.tvfilehub.tv.ui.components.TvSortOrder
+import com.tvfilehub.tv.ui.components.TvSortPill
 import com.tvfilehub.tv.ui.theme.*
 
 @Composable
@@ -37,7 +43,27 @@ fun TvPlayerHubScreen(
     onOpenStorageDialog: () -> Unit,
     onOpenSettingsDialog: () -> Unit
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("tvfilehub_tv_prefs", Context.MODE_PRIVATE) }
     var selectedSubtab by remember { mutableStateOf(0) } // 0: Available, 1: Downloads
+
+    val initialSort = remember {
+        if (prefs.getString("tv_sort_order", "recent") == "alpha") TvSortOrder.ALPHA else TvSortOrder.RECENT
+    }
+    var sortOrder by remember { mutableStateOf(initialSort) }
+
+    val displayMovies = remember(availableMovies, sortOrder) {
+        when (sortOrder) {
+            TvSortOrder.RECENT -> {
+                availableMovies.sortedWith(
+                    compareByDescending<DownloadItem> { (it.mtime ?: 0L).takeIf { m -> m > 0L } ?: (it.timestamp ?: 0L) }
+                )
+            }
+            TvSortOrder.ALPHA -> {
+                availableMovies.sortedBy { it.cleanTitle.lowercase().trim() }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -74,25 +100,67 @@ fun TvPlayerHubScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Subtabs: Available Videos vs Active Downloads
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TvSubtabPill(
-                label = "✅ Available Videos (${availableMovies.size})",
-                isSelected = selectedSubtab == 0,
-                onClick = { selectedSubtab = 0 }
-            )
-            TvSubtabPill(
-                label = "⚡ Active Downloads & Queue (${currentlyDownloading.size})",
-                isSelected = selectedSubtab == 1,
-                onClick = { selectedSubtab = 1 }
-            )
+        // Subtabs: Available Videos vs Active Downloads + Sort Controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TvSubtabPill(
+                    label = "✅ Available Videos (${availableMovies.size})",
+                    isSelected = selectedSubtab == 0,
+                    onClick = { selectedSubtab = 0 }
+                )
+                TvSubtabPill(
+                    label = "⚡ Active Downloads & Queue (${currentlyDownloading.size})",
+                    isSelected = selectedSubtab == 1,
+                    onClick = { selectedSubtab = 1 }
+                )
+            }
+
+            // Recent & A-Z Sort Options for Available Videos
+            if (selectedSubtab == 0 && availableMovies.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Sort:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                    TvSortPill(
+                        label = "⏱ Recent",
+                        isSelected = sortOrder == TvSortOrder.RECENT,
+                        onClick = {
+                            if (sortOrder != TvSortOrder.RECENT) {
+                                sortOrder = TvSortOrder.RECENT
+                                prefs.edit().putString("tv_sort_order", "recent").apply()
+                                Toast.makeText(context, "Sorted by Recent", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                    TvSortPill(
+                        label = "🔤 A-Z",
+                        isSelected = sortOrder == TvSortOrder.ALPHA,
+                        onClick = {
+                            if (sortOrder != TvSortOrder.ALPHA) {
+                                sortOrder = TvSortOrder.ALPHA
+                                prefs.edit().putString("tv_sort_order", "alpha").apply()
+                                Toast.makeText(context, "Sorted A to Z", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Content
         if (selectedSubtab == 0) {
-            if (availableMovies.isEmpty()) {
+            if (displayMovies.isEmpty()) {
                 TvEmptyState(
                     icon = Icons.Default.Movie,
                     title = "No Completed Videos",
@@ -100,7 +168,7 @@ fun TvPlayerHubScreen(
                 )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(availableMovies, key = { it.id }) { movie ->
+                    items(displayMovies, key = { it.id }) { movie ->
                         TvAvailableMovieRow(
                             movie = movie,
                             onPlay = {

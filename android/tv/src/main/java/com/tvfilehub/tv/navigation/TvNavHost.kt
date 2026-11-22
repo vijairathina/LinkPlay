@@ -173,6 +173,7 @@ fun TvNavHost() {
                     TvDestination.Home -> TvHomeScreen(
                         featuredMovie = availableMovies.firstOrNull(),
                         continueWatching = continueWatching,
+                        availableMovies = availableMovies,
                         serverIp = serverIp,
                         onNavigate = { currentDestination = it },
                         onPlayMedia = { url, title, pos -> playMedia(url, title, pos) },

@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import com.tvfilehub.core.common.cleanMediaTitle
 import com.tvfilehub.core.models.FileNode
 import com.tvfilehub.tv.ui.components.TvFocusableCard
+import com.tvfilehub.tv.ui.components.TvSortOrder
+import com.tvfilehub.tv.ui.components.TvSortPill
 import com.tvfilehub.tv.ui.theme.*
 
 @Composable
@@ -26,6 +28,15 @@ fun TvFileManagerScreen(
     onPlayMedia: (streamUrl: String, title: String) -> Unit,
     onRefresh: () -> Unit
 ) {
+    var fileSortOrder by remember { mutableStateOf(TvSortOrder.RECENT) }
+
+    val sortedFiles = remember(files, fileSortOrder) {
+        when (fileSortOrder) {
+            TvSortOrder.RECENT -> files.sortedByDescending { it.lastModified }
+            TvSortOrder.ALPHA -> files.sortedBy { it.name.lowercase().trim() }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -42,18 +53,30 @@ fun TvFileManagerScreen(
                 Text(text = "Target: /TVFileHub/Received/ • USB & Server Storage", fontSize = 12.sp, color = TvTextSecondary)
             }
 
-            Button(
-                onClick = onRefresh,
-                colors = ButtonDefaults.buttonColors(containerColor = TvSurface),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text("🔄 Refresh Storage", color = TvPrimary, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                TvSortPill(
+                    label = "⏱ Recent",
+                    isSelected = fileSortOrder == TvSortOrder.RECENT,
+                    onClick = { fileSortOrder = TvSortOrder.RECENT }
+                )
+                TvSortPill(
+                    label = "🔤 A-Z",
+                    isSelected = fileSortOrder == TvSortOrder.ALPHA,
+                    onClick = { fileSortOrder = TvSortOrder.ALPHA }
+                )
+                Button(
+                    onClick = onRefresh,
+                    colors = ButtonDefaults.buttonColors(containerColor = TvSurface),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("🔄 Refresh", color = TvPrimary, fontSize = 13.sp)
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        if (files.isEmpty()) {
+        if (sortedFiles.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.FolderOpen, contentDescription = null, tint = TvTextSecondary, modifier = Modifier.size(56.dp))
@@ -67,7 +90,7 @@ fun TvFileManagerScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(files) { file ->
+                items(sortedFiles) { file ->
                     TvFocusableCard(
                         modifier = Modifier.height(90.dp),
                         onClick = {

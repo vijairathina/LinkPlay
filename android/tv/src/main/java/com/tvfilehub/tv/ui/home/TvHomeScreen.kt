@@ -1,5 +1,7 @@
 package com.tvfilehub.tv.ui.home
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +31,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,8 @@ import com.tvfilehub.core.database.entities.ResumePointEntity
 import com.tvfilehub.core.models.DownloadItem
 import com.tvfilehub.tv.navigation.TvDestination
 import com.tvfilehub.tv.ui.components.TvFocusableCard
+import com.tvfilehub.tv.ui.components.TvSortOrder
+import com.tvfilehub.tv.ui.components.TvSortPill
 import com.tvfilehub.tv.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -46,6 +51,7 @@ import kotlinx.coroutines.delay
 fun TvHomeScreen(
     featuredMovie: DownloadItem?,
     continueWatching: List<ResumePointEntity>,
+    availableMovies: List<DownloadItem> = emptyList(),
     serverIp: String,
     onNavigate: (TvDestination) -> Unit,
     onPlayMedia: (streamUrl: String, title: String, startPosSec: Long) -> Unit,
@@ -53,6 +59,26 @@ fun TvHomeScreen(
     homeTabFocusRequester: FocusRequester? = null,
     onOpenAdBlockModal: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("tvfilehub_tv_prefs", Context.MODE_PRIVATE) }
+    val initialSort = remember {
+        if (prefs.getString("tv_sort_order", "recent") == "alpha") TvSortOrder.ALPHA else TvSortOrder.RECENT
+    }
+    var sortOrder by remember { mutableStateOf(initialSort) }
+
+    val sortedAvailableMovies = remember(availableMovies, sortOrder) {
+        when (sortOrder) {
+            TvSortOrder.RECENT -> {
+                availableMovies.sortedWith(
+                    compareByDescending<DownloadItem> { (it.mtime ?: 0L).takeIf { m -> m > 0L } ?: (it.timestamp ?: 0L) }
+                )
+            }
+            TvSortOrder.ALPHA -> {
+                availableMovies.sortedBy { it.cleanTitle.lowercase().trim() }
+            }
+        }
+    }
+
     val spotlightResume = continueWatching.firstOrNull()
     val localHeroFocusRequester = heroFocusRequester ?: remember { FocusRequester() }
     val fromStartFocusRequester = remember { FocusRequester() }
@@ -372,6 +398,123 @@ fun TvHomeScreen(
                                         fontSize = 12.sp,
                                         color = TvTextSecondary
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2.1 Available Videos Library Carousel with Recent / A-Z Sort Options
+        if (availableMovies.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "📽 Available Videos (${availableMovies.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sort:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TvTextSecondary
+                        )
+                        TvSortPill(
+                            label = "⏱ Recent",
+                            isSelected = sortOrder == TvSortOrder.RECENT,
+                            onClick = {
+                                if (sortOrder != TvSortOrder.RECENT) {
+                                    sortOrder = TvSortOrder.RECENT
+                                    prefs.edit().putString("tv_sort_order", "recent").apply()
+                                    Toast.makeText(context, "Sorted by Recent", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                        TvSortPill(
+                            label = "🔤 A-Z",
+                            isSelected = sortOrder == TvSortOrder.ALPHA,
+                            onClick = {
+                                if (sortOrder != TvSortOrder.ALPHA) {
+                                    sortOrder = TvSortOrder.ALPHA
+                                    prefs.edit().putString("tv_sort_order", "alpha").apply()
+                                    Toast.makeText(context, "Sorted A to Z", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(sortedAvailableMovies, key = { it.id }) { movie ->
+                        TvFocusableCard(
+                            modifier = Modifier.width(320.dp).height(125.dp),
+                            onClick = {
+                                val url = movie.effectivePlayUrl
+                                if (url.isNotBlank()) onPlayMedia(url, movie.cleanTitle, 0L)
+                            }
+                        ) { isFocused ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayCircle,
+                                        contentDescription = null,
+                                        tint = if (isFocused) TvPrimary else Color.White,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                    Text(
+                                        text = movie.cleanTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${movie.sizeFormatted} • Ready",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TvPrimary
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = TvPrimary.copy(alpha = 0.2f)
+                                    ) {
+                                        Text(
+                                            text = "PLAY",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TvPrimary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
