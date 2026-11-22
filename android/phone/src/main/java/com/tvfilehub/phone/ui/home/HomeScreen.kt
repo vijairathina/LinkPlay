@@ -327,7 +327,12 @@ fun HomeScreen(
                             modifier = Modifier
                                 .width(220.dp)
                                 .clickable {
-                                    onPlayMedia(item.streamUrl, item.title, item.positionSeconds)
+                                    val matched = uiState.recentMedia.find { 
+                                        it.cleanTitle.equals(item.title, ignoreCase = true) || 
+                                        it.name.equals(item.title, ignoreCase = true) 
+                                    }
+                                    val playUrl = matched?.effectivePlayUrl?.takeIf { it.isNotBlank() } ?: item.streamUrl
+                                    onPlayMedia(playUrl, item.title, item.positionSeconds)
                                 },
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = DarkSurface)

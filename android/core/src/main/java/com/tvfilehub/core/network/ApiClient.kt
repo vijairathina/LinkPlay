@@ -41,10 +41,17 @@ class DynamicHostInterceptor : Interceptor {
         } else {
             host
         }
+        val targetPort = if (currentUrl.port == Constants.DEFAULT_TORRENT_STREAM_PORT) {
+            Constants.DEFAULT_TORRENT_STREAM_PORT
+        } else if (currentUrl.port != 80 && currentUrl.port != 443 && currentUrl.port > 0 && currentUrl.port != Constants.DEFAULT_HTTP_PORT) {
+            currentUrl.port
+        } else {
+            port
+        }
         val newUrl = currentUrl.newBuilder()
             .scheme("http")
             .host(effectiveHost)
-            .port(port)
+            .port(targetPort)
             .build()
         request = request.newBuilder().url(newUrl).build()
         return chain.proceed(request)

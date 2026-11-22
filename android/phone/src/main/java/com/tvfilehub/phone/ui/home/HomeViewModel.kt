@@ -97,10 +97,21 @@ class HomeViewModel(
 
     private fun recomputeSpotlight() {
         val resumeItem = lastContinueWatching.firstOrNull()
-        val spotlight = if (resumeItem != null && resumeItem.positionSeconds > 5) {
+        val matchingAvailable = resumeItem?.let { res ->
+            lastAvailableMovies.find { 
+                it.cleanTitle.equals(res.title, ignoreCase = true) || 
+                it.name.equals(res.title, ignoreCase = true) ||
+                (res.streamUrl.isNotBlank() && it.streamUrl?.contains(res.streamUrl) == true)
+            }
+        }
+        val effectiveResumeUrl = matchingAvailable?.effectivePlayUrl?.takeIf { it.isNotBlank() }
+            ?: resumeItem?.streamUrl
+            ?: ""
+
+        val spotlight = if (resumeItem != null && resumeItem.positionSeconds > 5 && effectiveResumeUrl.isNotBlank()) {
             SpotlightMedia(
                 title = resumeItem.title,
-                streamUrl = resumeItem.streamUrl,
+                streamUrl = effectiveResumeUrl,
                 resumePositionSec = resumeItem.positionSeconds,
                 durationSec = resumeItem.durationSeconds,
                 isResume = true,

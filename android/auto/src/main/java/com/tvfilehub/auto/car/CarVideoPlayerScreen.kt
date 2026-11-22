@@ -55,15 +55,19 @@ class CarVideoPlayerScreen(
         }
     }
 
+    private var currentSurface: Surface? = null
+
     private val surfaceCallback = object : SurfaceCallback {
         override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
             val surface: Surface? = surfaceContainer.surface
             if (surface != null) {
+                currentSurface = surface
                 CarMediaLibraryService.activePlayer?.setVideoSurface(surface)
             }
         }
 
         override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+            currentSurface = null
             CarMediaLibraryService.activePlayer?.setVideoSurface(null)
         }
     }
@@ -78,6 +82,7 @@ class CarVideoPlayerScreen(
             override fun onDestroy(owner: LifecycleOwner) {
                 try {
                     carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
+                    currentSurface = null
                     CarMediaLibraryService.activePlayer?.setVideoSurface(null)
                     mediaController?.removeListener(playerListener)
                 } catch (_: Exception) {}
@@ -93,6 +98,9 @@ class CarVideoPlayerScreen(
                     val controller = controllerFuture.get()
                     mediaController = controller
                     controller.addListener(playerListener)
+                    currentSurface?.let { surf ->
+                        CarMediaLibraryService.activePlayer?.setVideoSurface(surf)
+                    }
                     playCurrentItem()
                 } catch (_: Exception) {
                     playCurrentItemDirect()
@@ -104,6 +112,9 @@ class CarVideoPlayerScreen(
     }
 
     private fun playCurrentItem() {
+        currentSurface?.let { surf ->
+            CarMediaLibraryService.activePlayer?.setVideoSurface(surf)
+        }
         val item = currentItem()
         val playUri = item.effectivePlayUrl
         val uri = if (playUri.startsWith("file://") || playUri.startsWith("http://") || playUri.startsWith("content://")) {
@@ -141,6 +152,9 @@ class CarVideoPlayerScreen(
 
     private fun playCurrentItemDirect() {
         CarMediaLibraryService.activePlayer?.let { player ->
+            currentSurface?.let { surf ->
+                player.setVideoSurface(surf)
+            }
             player.removeListener(playerListener)
             player.addListener(playerListener)
             val item = currentItem()

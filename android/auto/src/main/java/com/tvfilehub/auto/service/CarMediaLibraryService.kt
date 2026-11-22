@@ -296,11 +296,15 @@ class CarMediaLibraryService : MediaLibraryService() {
     private fun sanitizeMediaUri(rawUrl: String): Uri {
         return try {
             var trimmed = rawUrl.trim()
-            val defaultHost = com.tvfilehub.core.common.Constants.DEFAULT_SERVER_HOST
+            val currentHost = ApiClient.hostInterceptor.getServerHost().ifBlank { com.tvfilehub.core.common.Constants.DEFAULT_SERVER_HOST }
             if (trimmed.contains("://newtechnify:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://newtechnify:", "://$defaultHost:", ignoreCase = true)
+                trimmed = trimmed.replace("://newtechnify:", "://$currentHost:", ignoreCase = true)
             } else if (trimmed.contains("://newtechnify.local:", ignoreCase = true)) {
-                trimmed = trimmed.replace("://newtechnify.local:", "://$defaultHost:", ignoreCase = true)
+                trimmed = trimmed.replace("://newtechnify.local:", "://$currentHost:", ignoreCase = true)
+            } else if (trimmed.contains("://localhost:", ignoreCase = true)) {
+                trimmed = trimmed.replace("://localhost:", "://$currentHost:", ignoreCase = true)
+            } else if (trimmed.contains("://127.0.0.1:", ignoreCase = true)) {
+                trimmed = trimmed.replace("://127.0.0.1:", "://$currentHost:", ignoreCase = true)
             }
             if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
                 // Encode spaces in HTTP URLs to prevent IllegalArgumentException in DefaultHttpDataSource
@@ -399,9 +403,14 @@ class CarMediaLibraryService : MediaLibraryService() {
                     it.name.equals(movie.name, ignoreCase = true) ||
                     it.cleanTitle.equals(movie.cleanTitle, ignoreCase = true)
                 }
+                val encodedName = try {
+                    java.net.URLEncoder.encode(movie.name, "UTF-8").replace("+", "%20")
+                } catch (_: Exception) {
+                    movie.name.replace(" ", "%20")
+                }
                 val rawUrl = localMatch?.effectivePlayUrl
                     ?: movie.streamUrl
-                    ?: "http://${ApiClient.hostInterceptor.getServerHost()}:8080/files/${movie.name}"
+                    ?: "http://${ApiClient.hostInterceptor.getServerHost()}:8080/files/$encodedName"
 
                 val playUri = if (rawUrl.startsWith("file://") || rawUrl.startsWith("http://") || rawUrl.startsWith("content://")) {
                     rawUrl
@@ -431,8 +440,14 @@ class CarMediaLibraryService : MediaLibraryService() {
         return try {
             val database = AppDatabase.getInstance(applicationContext)
             val entities = database.mediaDao().getAllResumePoints().firstOrNull() ?: emptyList()
+            val existing = cachedMediaItems
             entities.map { resume ->
-                val uriStr = resume.streamUrl.ifBlank { resume.mediaKey }
+                val matched = existing.find { 
+                    it.mediaMetadata.title?.toString()?.equals(resume.title, ignoreCase = true) == true
+                }
+                val uriStr = matched?.requestMetadata?.mediaUri?.toString() 
+                    ?: matched?.mediaId 
+                    ?: resume.streamUrl.ifBlank { resume.mediaKey }
                 val playUri = if (uriStr.startsWith("file://") || uriStr.startsWith("http://") || uriStr.startsWith("content://")) {
                     uriStr
                 } else {

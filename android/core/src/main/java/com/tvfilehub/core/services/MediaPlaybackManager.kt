@@ -2,6 +2,7 @@ package com.tvfilehub.core.services
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -17,6 +18,8 @@ import com.tvfilehub.core.network.ApiClient
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,7 +80,16 @@ class MediaPlaybackManager(
 
     fun initializePlayer(): ExoPlayer {
         if (exoPlayer == null) {
-            val okHttpDataSourceFactory = OkHttpDataSource.Factory(ApiClient.okHttpClient)
+            val mediaOkHttpClient = OkHttpClient.Builder()
+                .dns(ApiClient.fallbackDns)
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .retryOnConnectionFailure(true)
+                .build()
+
+            val okHttpDataSourceFactory = OkHttpDataSource.Factory(mediaOkHttpClient)
                 .setDefaultRequestProperties(mapOf(
                     "transferMode.dlna.org" to "Streaming",
                     "contentFeatures.dlna.org" to "DLNA.ORG_OP=11;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
@@ -85,6 +97,11 @@ class MediaPlaybackManager(
 
             val dataSourceFactory = DefaultDataSource.Factory(context, okHttpDataSourceFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+
+            val audioAttributes = AudioAttributes.Builder()
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .setUsage(C.USAGE_MEDIA)
+                .build()
 
             val loadControl = DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
@@ -99,6 +116,8 @@ class MediaPlaybackManager(
             exoPlayer = ExoPlayer.Builder(context)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+                .setHandleAudioBecomingNoisy(true)
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build().apply {
@@ -260,15 +279,19 @@ class MediaPlaybackManager(
 
     private fun sanitizeMediaUrl(rawUrl: String): String {
         var url = rawUrl.trim()
-        val defaultHost = Constants.DEFAULT_SERVER_HOST
+        val currentHost = ApiClient.hostInterceptor.getServerHost().ifBlank { Constants.DEFAULT_SERVER_HOST }
         if (url.contains("://newtechnify:", ignoreCase = true)) {
-            url = url.replace("://newtechnify:", "://$defaultHost:", ignoreCase = true)
+            url = url.replace("://newtechnify:", "://$currentHost:", ignoreCase = true)
         } else if (url.contains("://newtechnify.local:", ignoreCase = true)) {
-            url = url.replace("://newtechnify.local:", "://$defaultHost:", ignoreCase = true)
+            url = url.replace("://newtechnify.local:", "://$currentHost:", ignoreCase = true)
+        } else if (url.contains("://localhost:", ignoreCase = true)) {
+            url = url.replace("://localhost:", "://$currentHost:", ignoreCase = true)
+        } else if (url.contains("://127.0.0.1:", ignoreCase = true)) {
+            url = url.replace("://127.0.0.1:", "://$currentHost:", ignoreCase = true)
         }
-        if (!url.startsWith("http://", ignoreCase = true) &&
-            !url.startsWith("https://", ignoreCase = true) &&
-            !url.startsWith("content://", ignoreCase = true) &&
+        if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
+            url = url.replace(" ", "%20")
+        } else if (!url.startsWith("content://", ignoreCase = true) &&
             !url.startsWith("file://", ignoreCase = true)) {
             url = "file://$url"
         }
