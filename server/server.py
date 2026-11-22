@@ -2010,13 +2010,35 @@ class TorrentStreamManager:
                         "stream_url": self.current_stream_url
                     })
 
-            # Add items from self.queue (excluding active stream)
+            # Track clean titles already added to currently_downloading to prevent duplicates
+            seen_dl_keys = set()
+            for dl in currently_downloading:
+                t_key = clean_media_title(dl.get("clean_title") or dl.get("name")).lower().strip()
+                if t_key:
+                    seen_dl_keys.add(t_key)
+
+            # Add items from self.queue (excluding active stream and duplicates)
             for item in self.queue:
                 if item.get("completed", False):
                     continue
-                if self.current_torrent and (item["torrent_path"] == self.current_torrent or item["filename"] in self.current_torrent):
-                    if self.stats.get("progress", 0) >= 100 or self.stats.get("completed", False):
+
+                # Exclude if this queue item is the currently active stream (already added above)
+                if self.process and self.process.poll() is None and self.current_torrent:
+                    is_active_match = (
+                        item.get("torrent_path") == self.current_torrent or
+                        item.get("filename") in self.current_torrent or
+                        self.current_torrent in item.get("torrent_path", "") or
+                        (self.current_title and (clean_media_title(self.current_title).lower() == clean_media_title(item.get("clean_title", "")).lower()))
+                    )
+                    if is_active_match:
                         continue
+
+                # Exclude duplicate entries sharing the same clean title
+                item_key = clean_media_title(item.get("clean_title") or item.get("filename")).lower().strip()
+                if item_key and item_key in seen_dl_keys:
+                    continue
+                if item_key:
+                    seen_dl_keys.add(item_key)
 
                 if is_torrent_fully_downloaded(item.get("torrent_path")) or find_downloaded_video(item.get("filename")):
                     item["completed"] = True
@@ -2157,10 +2179,14 @@ class TorrentStreamManager:
 
             # Include in-progress, downloading, and paused video items in available_movies
             # so they appear directly in the video library with their current progress and pause/resume state
+            seen_clean_movies = {clean_media_title(m.get("clean_title") or m.get("name")).lower().strip() for m in available_movies}
             for dl in currently_downloading:
                 dl_name = dl.get("name", "")
-                if dl_name and dl_name not in seen_names:
+                dl_clean = clean_media_title(dl.get("clean_title") or dl_name).lower().strip()
+                if dl_name and dl_name not in seen_names and dl_clean not in seen_clean_movies:
                     seen_names.add(dl_name)
+                    if dl_clean:
+                        seen_clean_movies.add(dl_clean)
                     dl_mtime = int(time.time())
                     t_cand = find_torrent_file(dl_name)
                     if t_cand and os.path.exists(t_cand):
@@ -2425,6 +2451,51 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(content)
             else:
                 self.send_error(404, 'dashboard.html not found')
+            return
+
+        # 2.2. Direct Android App Installer (.apk download)
+        elif norm_path in ('/LinkPlay.apk', '/TVFileHub.apk', '/linkplay.apk', '/tvfilehub.apk', '/app.apk') or norm_path.lower().endswith('.apk'):
+            apk_filename = os.path.basename(norm_path)
+            cands = [
+                os.path.join(PUBLIC_DIR, apk_filename),
+                os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
+                os.path.join(PUBLIC_DIR, 'TVFileHub.apk'),
+                os.path.join(BASE_DIR, apk_filename),
+                os.path.join(BASE_DIR, 'LinkPlay.apk'),
+                os.path.join(BASE_DIR, 'TVFileHub.apk'),
+                os.path.join(PUBLIC_DIR, 'app.apk')
+            ]
+            found_apk = next((c for c in cands if os.path.exists(c) and os.path.isfile(c)), None)
+            if found_apk:
+                file_size = os.path.getsize(found_apk)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/vnd.android.package-archive')
+                self.send_header('Content-Disposition', 'attachment; filename="LinkPlay.apk"')
+                self.send_header('Content-Length', str(file_size))
+                self.send_header('Cache-Control', 'no-cache')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                with open(found_apk, 'rb') as f:
+                    while chunk := f.read(64 * 1024):
+                        self.wfile.write(chunk)
+                return
+            else:
+                self.send_error(404, 'LinkPlay APK not found on server')
+                return
+
+        # 2.3. Static Assets from PUBLIC_DIR (e.g. icon.png, styles, images)
+        elif os.path.exists(os.path.join(PUBLIC_DIR, os.path.basename(norm_path))) and os.path.isfile(os.path.join(PUBLIC_DIR, os.path.basename(norm_path))):
+            target_file = os.path.join(PUBLIC_DIR, os.path.basename(norm_path))
+            mime = get_mime_type(target_file)
+            size = os.path.getsize(target_file)
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(size))
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            with open(target_file, 'rb') as f:
+                while chunk := f.read(64 * 1024):
+                    self.wfile.write(chunk)
             return
 
         elif norm_path in ('/storage_target', '/api/storage/target', '/api/storage_target'):
