@@ -24,8 +24,7 @@ import com.tvfilehub.tv.ui.theme.*
 @Composable
 fun TvHeaderBar(
     currentDestination: TvDestination,
-    onSelectDestination: (TvDestination) -> Unit,
-    onBoostClick: () -> Unit
+    onSelectDestination: (TvDestination) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -49,14 +48,16 @@ fun TvHeaderBar(
             )
             Column {
                 Text(
-                    text = "TV FILE HUB",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White
+                    text = "LINKPLAY",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    ),
+                    color = TvPrimary
                 )
                 Text(
-                    text = "& Video Player",
+                    text = "Unified Multi-Screen Hub",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TvPrimary
+                    color = TvTextSecondary
                 )
             }
         }
@@ -79,15 +80,11 @@ fun TvHeaderBar(
             }
         }
 
-        // Right Status & Boost Button
+        // Right Status Badge
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TvHeaderActionButton(
-                label = "⚡ Boost TV",
-                onClick = onBoostClick
-            )
             SurfaceBadge(label = "Server Online", color = TvSuccess)
         }
     }
@@ -172,6 +169,12 @@ fun SurfaceBadge(label: String, color: Color) {
                 .size(8.dp)
                 .background(color, shape = RoundedCornerShape(4.dp))
         )
-        Text(text = label, color = color, fontSize = 13.sp)
+        Text(
+            text = label,
+            color = color,
+            fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

@@ -34,6 +34,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+data class SeekPreviewData(
+    val targetPositionMs: Long,
+    val durationMs: Long,
+    val deltaMs: Long,
+    val isForward: Boolean
+)
+
 class TvPlaybackActivity : ComponentActivity() {
 
     private lateinit var playbackManager: MediaPlaybackManager
@@ -47,6 +54,7 @@ class TvPlaybackActivity : ComponentActivity() {
 
     private val isOsdVisible = mutableStateOf(true)
     private val seekFeedbackText = mutableStateOf<String?>(null)
+    private val seekPreviewState = mutableStateOf<SeekPreviewData?>(null)
     private val aspectFeedbackText = mutableStateOf<String?>(null)
 
     private var osdHideJob: Job? = null
@@ -109,6 +117,7 @@ class TvPlaybackActivity : ComponentActivity() {
             val aspectMode by playbackManager.aspectRatioMode.collectAsState()
             val osdShow by remember { isOsdVisible }
             val seekText by remember { seekFeedbackText }
+            val seekPreview by remember { seekPreviewState }
             val aspectText by remember { aspectFeedbackText }
 
             Box(modifier = Modifier.fillMaxSize().background(TvBackground)) {
@@ -123,19 +132,93 @@ class TvPlaybackActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Seek Feedback Toast
-                seekText?.let { txt ->
+                // Prominent OTT Seek Time HUD Overlay
+                seekPreview?.let { preview ->
+                    val targetSec = preview.targetPositionMs / 1000
+                    val durSec = preview.durationMs / 1000
+                    val deltaSec = preview.deltaMs / 1000
+                    val deltaFormatted = if (deltaSec > 0) "+${deltaSec}s" else "${deltaSec}s"
+
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = Color.Black.copy(alpha = 0.8f)
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            color = Color.Black.copy(alpha = 0.85f),
+                            border = androidx.compose.foundation.BorderStroke(2.dp, TvPrimary.copy(alpha = 0.7f)),
+                            shadowElevation = 12.dp
                         ) {
-                            Text(
-                                text = txt,
-                                color = TvPrimary,
-                                fontSize = 28.sp,
-                                modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(horizontal = 36.dp, vertical = 22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (preview.isForward) Icons.Default.FastForward else Icons.Default.FastRewind,
+                                        contentDescription = null,
+                                        tint = TvPrimary,
+                                        modifier = Modifier.size(40.dp)
+                                    )
+                                    Text(
+                                        text = targetSec.formatTime(),
+                                        color = Color.White,
+                                        fontSize = 40.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+                                    Surface(
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                                        color = TvPrimary.copy(alpha = 0.25f)
+                                    ) {
+                                        Text(
+                                            text = deltaFormatted,
+                                            color = TvPrimary,
+                                            fontSize = 20.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = "Seeking to  •  Total Duration: ${durSec.formatTime()}",
+                                    color = Color.LightGray,
+                                    fontSize = 15.sp
+                                )
+
+                                val progress = if (preview.durationMs > 0) {
+                                    (preview.targetPositionMs.toFloat() / preview.durationMs.toFloat()).coerceIn(0f, 1f)
+                                } else 0f
+
+                                LinearProgressIndicator(
+                                    progress = progress,
+                                    modifier = Modifier
+                                        .width(280.dp)
+                                        .height(8.dp),
+                                    color = TvPrimary,
+                                    trackColor = Color.DarkGray
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // General Feedback Toast (Next/Prev/Restart)
+                if (seekPreview == null) {
+                    seekText?.let { txt ->
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = Color.Black.copy(alpha = 0.8f)
+                            ) {
+                                Text(
+                                    text = txt,
+                                    color = TvPrimary,
+                                    fontSize = 28.sp,
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -248,15 +331,15 @@ class TvPlaybackActivity : ComponentActivity() {
                         // Bottom Scrubber Bar
                         Column(modifier = Modifier.fillMaxWidth()) {
                             val dur = playbackState.durationMs
-                            val cur = playbackState.currentPositionMs
-                            val progress = if (dur > 0) (cur.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+                            val displayPos = seekPreview?.targetPositionMs ?: playbackState.currentPositionMs
+                            val progress = if (dur > 0) (displayPos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
 
                             LinearProgressIndicator(
                                 progress = progress,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp),
-                                color = TvFocusBorder,
+                                color = if (seekPreview != null) TvPrimary else TvFocusBorder,
                                 trackColor = Color.DarkGray
                             )
 
@@ -267,10 +350,17 @@ class TvPlaybackActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val activeSeek = seekPreview
+                                val seekExtra = if (activeSeek != null) {
+                                    val dSec = activeSeek.deltaMs / 1000
+                                    " (${if (dSec > 0) "+${dSec}s" else "${dSec}s"})"
+                                } else ""
+
                                 Text(
-                                    text = "${(cur / 1000).formatTime()} / ${(dur / 1000).formatTime()}",
-                                    color = Color.White,
-                                    fontSize = 16.sp
+                                    text = "${(displayPos / 1000).formatTime()} / ${(dur / 1000).formatTime()}$seekExtra",
+                                    color = if (activeSeek != null) TvPrimary else Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = if (activeSeek != null) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
                                 )
 
                                 Text(
@@ -326,13 +416,11 @@ class TvPlaybackActivity : ComponentActivity() {
 
         return when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                playbackManager.seekBackward(10000)
-                showSeekFeedback("-10s")
+                performSeekStep(-10000L)
                 true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                playbackManager.seekForward(10000)
-                showSeekFeedback("+10s")
+                performSeekStep(10000L)
                 true
             }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD, KeyEvent.KEYCODE_P -> {
@@ -375,6 +463,33 @@ class TvPlaybackActivity : ComponentActivity() {
         }
     }
 
+    private fun performSeekStep(stepDeltaMs: Long) {
+        val currentDuration = playbackManager.playbackState.value.durationMs
+        val currentPos = playbackManager.playbackState.value.currentPositionMs
+        val prevPreview = seekPreviewState.value
+        val basePos = prevPreview?.targetPositionMs ?: currentPos
+        val accumulated = (prevPreview?.deltaMs ?: 0L) + stepDeltaMs
+        val targetPos = (basePos + stepDeltaMs).coerceIn(0L, currentDuration.coerceAtLeast(0L))
+
+        seekPreviewState.value = SeekPreviewData(
+            targetPositionMs = targetPos,
+            durationMs = currentDuration,
+            deltaMs = accumulated,
+            isForward = stepDeltaMs > 0L
+        )
+
+        playbackManager.seekTo(targetPos)
+        resetOsdVisibility()
+
+        feedbackHideJob?.cancel()
+        feedbackHideJob = lifecycleScope.launch {
+            delay(1500)
+            seekPreviewState.value = null
+            seekFeedbackText.value = null
+            aspectFeedbackText.value = null
+        }
+    }
+
     private fun showSeekFeedback(text: String) {
         seekFeedbackText.value = text
         scheduleFeedbackAutoHide()
@@ -385,6 +500,7 @@ class TvPlaybackActivity : ComponentActivity() {
         feedbackHideJob = lifecycleScope.launch {
             delay(1500)
             seekFeedbackText.value = null
+            seekPreviewState.value = null
             aspectFeedbackText.value = null
         }
     }

@@ -31,7 +31,7 @@ fun TvHomeScreen(
     serverIp: String,
     onNavigate: (TvDestination) -> Unit,
     onPlayMedia: (streamUrl: String, title: String, startPosSec: Long) -> Unit,
-    onOpenAdBlockModal: () -> Unit
+    onOpenAdBlockModal: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -183,19 +183,6 @@ fun TvHomeScreen(
                         Text("Browse USB & Local Storage", fontSize = 12.sp, color = TvTextSecondary)
                     }
                 }
-
-                // TV Boost & Shield Tile
-                TvFocusableCard(
-                    modifier = Modifier.weight(1f).height(120.dp),
-                    onClick = onOpenAdBlockModal
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Icon(Icons.Default.Security, contentDescription = null, tint = TvSecondary, modifier = Modifier.size(28.dp))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("TV Boost & Shield", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                        Text("Clean RAM • Zero TV Lag", fontSize = 12.sp, color = TvTextSecondary)
-                    }
-                }
             }
         }
 
@@ -274,7 +261,7 @@ fun TvHomeScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text("USB Drive / Server Storage", fontSize = 13.sp, color = TvPrimary)
-                        Text("Target: /TVFileHub/Received/", fontSize = 12.sp, color = TvTextSecondary)
+                        Text("Target: /LinkPlay/Received/", fontSize = 12.sp, color = TvTextSecondary)
                     }
                 }
 

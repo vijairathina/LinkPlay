@@ -159,10 +159,7 @@ fun TvNavHost() {
         Column(modifier = Modifier.fillMaxSize()) {
             TvHeaderBar(
                 currentDestination = currentDestination,
-                onSelectDestination = { currentDestination = it },
-                onBoostClick = {
-                    Toast.makeText(context, "⚡ TV Memory Boosted! Cache cleared.", Toast.LENGTH_SHORT).show()
-                }
+                onSelectDestination = { currentDestination = it }
             )
 
             Box(modifier = Modifier.weight(1f)) {
@@ -172,8 +169,7 @@ fun TvNavHost() {
                         continueWatching = continueWatching,
                         serverIp = serverIp,
                         onNavigate = { currentDestination = it },
-                        onPlayMedia = { url, title, pos -> playMedia(url, title, pos) },
-                        onOpenAdBlockModal = { showAdBlockDialog = true }
+                        onPlayMedia = { url, title, pos -> playMedia(url, title, pos) }
                     )
 
                     TvDestination.Player -> TvPlayerHubScreen(
