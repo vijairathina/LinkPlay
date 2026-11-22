@@ -13,7 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -21,10 +25,13 @@ import androidx.compose.ui.unit.sp
 import com.tvfilehub.tv.navigation.TvDestination
 import com.tvfilehub.tv.ui.theme.*
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TvHeaderBar(
     currentDestination: TvDestination,
-    onSelectDestination: (TvDestination) -> Unit
+    onSelectDestination: (TvDestination) -> Unit,
+    homeTabFocusRequester: FocusRequester? = null,
+    heroFocusRequester: FocusRequester? = null
 ) {
     Row(
         modifier = Modifier
@@ -72,10 +79,23 @@ fun TvHeaderBar(
             )
 
             tabs.forEach { (dest, label) ->
+                val tabModifier = if (dest == TvDestination.Home) {
+                    Modifier
+                        .then(if (homeTabFocusRequester != null) Modifier.focusRequester(homeTabFocusRequester) else Modifier)
+                        .then(
+                            if (heroFocusRequester != null) {
+                                Modifier.focusProperties { down = heroFocusRequester }
+                            } else Modifier
+                        )
+                } else {
+                    Modifier
+                }
+
                 TvTabButton(
                     label = label,
                     isSelected = currentDestination == dest,
-                    onClick = { onSelectDestination(dest) }
+                    onClick = { onSelectDestination(dest) },
+                    modifier = tabModifier
                 )
             }
         }
@@ -94,12 +114,13 @@ fun TvHeaderBar(
 fun TvTabButton(
     label: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)

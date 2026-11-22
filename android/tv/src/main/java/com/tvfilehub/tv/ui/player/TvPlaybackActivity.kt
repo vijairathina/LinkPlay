@@ -9,15 +9,24 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -25,6 +34,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.tvfilehub.core.common.formatTime
+import com.tvfilehub.core.services.AudioTrackInfo
 import com.tvfilehub.core.services.MediaPlaybackManager
 import com.tvfilehub.tv.TvApp
 import com.tvfilehub.tv.ui.theme.TvBackground
@@ -56,6 +66,7 @@ class TvPlaybackActivity : ComponentActivity() {
     private val seekFeedbackText = mutableStateOf<String?>(null)
     private val seekPreviewState = mutableStateOf<SeekPreviewData?>(null)
     private val aspectFeedbackText = mutableStateOf<String?>(null)
+    private val isAudioDialogVisible = mutableStateOf(false)
 
     private var osdHideJob: Job? = null
     private var feedbackHideJob: Job? = null
@@ -254,29 +265,108 @@ class TvPlaybackActivity : ComponentActivity() {
                             .padding(horizontal = 48.dp, vertical = 32.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Top Bar
+                        // Top Bar with Audio Language & Aspect Controls
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = playbackState.currentTitle,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = Color.White
-                            )
+                            Column(modifier = Modifier.weight(1f).padding(end = 24.dp)) {
+                                Text(
+                                    text = playbackState.currentTitle,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "ExoPlayer HD • Instant Multi-Audio Stream",
+                                    fontSize = 12.sp,
+                                    color = Color.LightGray
+                                )
+                            }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text(
-                                    text = aspectMode.label,
-                                    color = TvPrimary,
-                                    fontSize = 14.sp
-                                )
-                                Text(
-                                    text = "[BACK] Exit",
-                                    color = Color.LightGray,
-                                    fontSize = 14.sp
-                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Audio Language Track Button (Focusable & Clickable)
+                                var isAudioBtnFocused by remember { mutableStateOf(false) }
+                                val audioTrackCount = playbackState.audioTrackInfos.size
+                                val audioTrackLabel = playbackState.selectedAudioTrack ?: if (audioTrackCount > 0) "Audio Track" else "Stereo"
+                                Surface(
+                                    modifier = Modifier
+                                        .onFocusChanged { isAudioBtnFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable { isAudioDialogVisible.value = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isAudioBtnFocused) TvPrimary else TvPrimary.copy(alpha = 0.18f),
+                                    border = BorderStroke(
+                                        width = if (isAudioBtnFocused) 2.dp else 1.dp,
+                                        color = if (isAudioBtnFocused) Color.White else TvPrimary.copy(alpha = 0.5f)
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Language,
+                                            contentDescription = "Audio Language",
+                                            tint = if (isAudioBtnFocused) TvBackground else TvPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "🌐 Audio: $audioTrackLabel",
+                                            color = if (isAudioBtnFocused) TvBackground else TvPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                // Aspect Ratio Button
+                                var isAspectBtnFocused by remember { mutableStateOf(false) }
+                                Surface(
+                                    modifier = Modifier
+                                        .onFocusChanged { isAspectBtnFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable {
+                                            playbackManager.cycleAspectRatio()
+                                            aspectFeedbackText.value = playbackManager.aspectRatioMode.value.label
+                                            scheduleFeedbackAutoHide()
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isAspectBtnFocused) TvPrimary else Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(
+                                        width = if (isAspectBtnFocused) 2.dp else 1.dp,
+                                        color = if (isAspectBtnFocused) Color.White else Color.White.copy(alpha = 0.2f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = "📺 ${aspectMode.label}",
+                                        color = if (isAspectBtnFocused) TvBackground else Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+
+                                // Exit Hint
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.White.copy(alpha = 0.06f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                                ) {
+                                    Text(
+                                        text = "[BACK] Exit",
+                                        color = Color.LightGray,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -364,13 +454,28 @@ class TvPlaybackActivity : ComponentActivity() {
                                 )
 
                                 Text(
-                                    text = "◄ / ► Seek 10s • [OK] Play/Pause • [⏮] / [⏭] Prev/Next Video • [BACK] Exit",
+                                    text = "◄ / ► Seek 10s • ▲ Audio Language • [OK] Play/Pause • [⏮] / [⏭] Prev/Next • [BACK] Exit",
                                     color = Color.LightGray,
                                     fontSize = 14.sp
                                 )
                             }
                         }
                     }
+                }
+
+                // Audio Language Track Selection Dialog Modal
+                val showAudioDialog by remember { isAudioDialogVisible }
+                if (showAudioDialog) {
+                    TvAudioLanguageDialog(
+                        tracks = playbackState.audioTrackInfos,
+                        selectedTrackName = playbackState.selectedAudioTrack,
+                        onSelectTrack = { track ->
+                            playbackManager.selectAudioTrack(track)
+                            showSeekFeedback("🔊 Audio: ${track.displayName}")
+                            isAudioDialogVisible.value = false
+                        },
+                        onDismiss = { isAudioDialogVisible.value = false }
+                    )
                 }
             }
         }
@@ -414,7 +519,20 @@ class TvPlaybackActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         resetOsdVisibility()
 
+        if (isAudioDialogVisible.value) {
+            if (keyCode == KeyEvent.KEYCODE_BACK) {
+                isAudioDialogVisible.value = false
+                return true
+            }
+            return super.onKeyDown(keyCode, event)
+        }
+
         return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_L -> {
+                isAudioDialogVisible.value = true
+                resetOsdVisibility()
+                true
+            }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
                 performSeekStep(-10000L)
                 true
@@ -538,5 +656,196 @@ class TvPlaybackActivity : ComponentActivity() {
         const val EXTRA_PLAYLIST_URLS = "extra_playlist_urls"
         const val EXTRA_PLAYLIST_TITLES = "extra_playlist_titles"
         const val EXTRA_PLAYLIST_INDEX = "extra_playlist_index"
+    }
+}
+
+/**
+ * 10-Foot D-Pad Focusable Audio Language & Track Selection Dialog.
+ */
+@Composable
+fun TvAudioLanguageDialog(
+    tracks: List<AudioTrackInfo>,
+    selectedTrackName: String?,
+    onSelectTrack: (AudioTrackInfo) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.82f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(520.dp)
+                .wrapContentHeight()
+                .clickable(enabled = false) {}, // prevent click-through
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF131722),
+            border = BorderStroke(1.5.dp, TvPrimary.copy(alpha = 0.6f)),
+            shadowElevation = 24.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Header
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = TvPrimary.copy(alpha = 0.2f),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = null,
+                                tint = TvPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "Audio Language & Tracks",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Select preferred audio track for playback",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.LightGray
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                if (tracks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Default Stereo Track (Single Audio Stream)",
+                            color = Color.LightGray,
+                            fontSize = 15.sp
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(tracks) { track ->
+                            val isSelected = track.isSelected || track.displayName == selectedTrackName
+                            var isFocused by remember { mutableStateOf(false) }
+
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { onSelectTrack(track) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = when {
+                                    isFocused -> TvPrimary
+                                    isSelected -> TvPrimary.copy(alpha = 0.18f)
+                                    else -> Color.White.copy(alpha = 0.05f)
+                                },
+                                border = BorderStroke(
+                                    width = if (isFocused) 2.dp else if (isSelected) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isFocused -> Color.White
+                                        isSelected -> TvPrimary
+                                        else -> Color.White.copy(alpha = 0.12f)
+                                    }
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.VolumeUp,
+                                            contentDescription = null,
+                                            tint = if (isFocused) TvBackground else if (isSelected) TvPrimary else Color.LightGray,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = track.displayName,
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isFocused || isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isFocused) TvBackground else Color.White
+                                        )
+                                    }
+
+                                    if (isSelected) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (isFocused) TvBackground.copy(alpha = 0.2f) else TvPrimary.copy(alpha = 0.25f)
+                                        ) {
+                                            Text(
+                                                text = "ACTIVE",
+                                                color = if (isFocused) TvBackground else TvPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Close Button
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    var isCloseFocused by remember { mutableStateOf(false) }
+                    Surface(
+                        modifier = Modifier
+                            .onFocusChanged { isCloseFocused = it.isFocused }
+                            .focusable()
+                            .clickable(onClick = onDismiss),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isCloseFocused) TvPrimary else Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(
+                            width = if (isCloseFocused) 2.dp else 1.dp,
+                            color = if (isCloseFocused) Color.White else Color.White.copy(alpha = 0.2f)
+                        )
+                    ) {
+                        Text(
+                            text = "Close [BACK]",
+                            color = if (isCloseFocused) TvBackground else Color.LightGray,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

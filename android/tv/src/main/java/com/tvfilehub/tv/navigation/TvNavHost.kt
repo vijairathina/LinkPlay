@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tvfilehub.core.common.AppResult
@@ -48,6 +49,9 @@ fun TvNavHost() {
     val manualOffline by TvApp.instance.serverHealthTracker.manualOfflineMode.collectAsState()
     val isOfflineMode = operatingMode != OperatingMode.ONLINE_BRIDGE
     val localIp = remember { NetworkUtils.getLocalIpAddress() }
+
+    val homeTabFocusRequester = remember { FocusRequester() }
+    val heroButtonFocusRequester = remember { FocusRequester() }
 
     var currentDestination by remember { mutableStateOf(TvDestination.Home) }
     var availableMovies by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
@@ -159,7 +163,9 @@ fun TvNavHost() {
         Column(modifier = Modifier.fillMaxSize()) {
             TvHeaderBar(
                 currentDestination = currentDestination,
-                onSelectDestination = { currentDestination = it }
+                onSelectDestination = { currentDestination = it },
+                homeTabFocusRequester = homeTabFocusRequester,
+                heroFocusRequester = heroButtonFocusRequester
             )
 
             Box(modifier = Modifier.weight(1f)) {
@@ -169,7 +175,9 @@ fun TvNavHost() {
                         continueWatching = continueWatching,
                         serverIp = serverIp,
                         onNavigate = { currentDestination = it },
-                        onPlayMedia = { url, title, pos -> playMedia(url, title, pos) }
+                        onPlayMedia = { url, title, pos -> playMedia(url, title, pos) },
+                        heroFocusRequester = heroButtonFocusRequester,
+                        homeTabFocusRequester = homeTabFocusRequester
                     )
 
                     TvDestination.Player -> TvPlayerHubScreen(
