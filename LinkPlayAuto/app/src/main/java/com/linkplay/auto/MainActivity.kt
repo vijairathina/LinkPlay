@@ -55,10 +55,9 @@ class MainActivity : AppCompatActivity() {
         val savedAddress = prefs.getString("companion_server", "http://192.168.0.14:8080") ?: "http://192.168.0.14:8080"
         etServerAddress.setText(savedAddress)
 
-        // Start Local Media Server & Media Service for Android Auto
+        // Start Local Media Server
         localServer = LinkPlayAutoSessionService.ensureServerStarted(applicationContext)
         localServer?.companionServerAddress = savedAddress
-        com.linkplay.auto.service.LinkPlayMediaService.ensureStarted(applicationContext)
 
         setupWebView()
         setupListeners()

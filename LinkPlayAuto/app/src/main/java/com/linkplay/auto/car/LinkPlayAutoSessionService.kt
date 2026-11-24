@@ -32,12 +32,6 @@ class LinkPlayAutoSessionService : CarAppService() {
 
     override fun onCreateSession(): Session {
         ensureServerStarted(applicationContext)
-        com.linkplay.auto.service.LinkPlayMediaService.ensureStarted(applicationContext)
         return LinkPlayAutoSession()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        // Keep server running if phone app is still active, or let caller manage
     }
 }

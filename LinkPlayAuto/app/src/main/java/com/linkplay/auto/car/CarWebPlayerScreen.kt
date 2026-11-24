@@ -59,11 +59,13 @@ class CarWebPlayerScreen(carContext: CarContext) : Screen(carContext) {
                         flags
                     )
 
-                    virtualDisplay?.display?.let { display ->
+                    val display = virtualDisplay?.display
+                    if (display != null) {
+                        val displayContext = carContext.applicationContext.createDisplayContext(display)
                         val url = LinkPlayAutoSessionService.serverInstance?.playerUrl
                             ?: "http://127.0.0.1:8899/car_player.html"
                         Log.i(TAG, "Creating CarWebPresentation on display: ${display.displayId} url=$url")
-                        presentation = CarWebPresentation(carContext, display, url)
+                        presentation = CarWebPresentation(displayContext, display, url)
                         presentation?.show()
                     }
                 } catch (e: Exception) {
@@ -169,8 +171,14 @@ class CarWebPlayerScreen(carContext: CarContext) : Screen(carContext) {
             )
             .build()
 
+        val mapActionStrip = ActionStrip.Builder()
+            .addAction(Action.PAN)
+            .build()
+
         return NavigationTemplate.Builder()
             .setActionStrip(actionStrip)
+            .setMapActionStrip(mapActionStrip)
+            .setPanModeListener { }
             .build()
     }
 }

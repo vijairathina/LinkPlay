@@ -15,10 +15,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 class CarWebPresentation(
-    outerContext: Context,
+    displayContext: Context,
     display: Display,
     private val initialUrl: String
-) : Presentation(outerContext, display) {
+) : Presentation(displayContext, display) {
 
     private val TAG = "CarWebPresentation"
     private var webView: WebView? = null
@@ -26,16 +26,10 @@ class CarWebPresentation(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Configure window for presentation on secondary / virtual display
-        window?.let { win ->
-            try {
-                win.setType(WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION)
-            } catch (e: Exception) {
-                try {
-                    win.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                } catch (_: Exception) {}
-            }
-            win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+        window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundDrawableResource(android.R.color.black)
+            addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
         }
 
         val wv = WebView(context).apply {
@@ -69,7 +63,7 @@ class CarWebPresentation(
         webView = wv
         setContentView(wv)
         Log.i(TAG, "Loading URL into Car WebView: $initialUrl")
-        webView?.loadUrl(initialUrl)
+        wv.loadUrl(initialUrl)
     }
 
     fun togglePlay() {
