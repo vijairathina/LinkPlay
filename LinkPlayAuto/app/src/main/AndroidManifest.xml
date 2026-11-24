@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
@@ -48,7 +49,7 @@
             android:name="androidx.car.app.minCarApiLevel"
             android:value="1" />
 
-        <!-- Car App Library Service (Custom Web Video Player Template UI) -->
+        <!-- 1. Car App Library Service (Custom Web Video Player Template UI) -->
         <service
             android:name=".car.LinkPlayAutoSessionService"
             android:label="@string/app_name"
@@ -57,6 +58,19 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+
+        <!-- 2. Media Library Service (Grid View with Video Thumbnails, In-Car Audio & Launcher Visibility) -->
+        <service
+            android:name=".service.LinkPlayMediaService"
+            android:label="@string/app_name"
+            android:icon="@android:drawable/ic_media_play"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
