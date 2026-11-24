@@ -34,7 +34,7 @@ class MainActivity : AppCompatActivity() {
     ) { grants ->
         val granted = grants.values.any { it }
         if (granted) {
-            Toast.makeText(this, "Storage access granted! Scanning videos...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Permissions granted! Scanning videos...", Toast.LENGTH_SHORT).show()
             btnPermissions.visibility = Button.GONE
             localServer?.refreshVideos()
             phoneWebView.reload()
@@ -128,13 +128,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkPermissions() {
-        val needsPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED
+        val hasStorage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
         } else {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
 
-        if (needsPermission) {
+        val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasStorage || !hasLocation) {
             btnPermissions.visibility = Button.VISIBLE
             requestStoragePermissions()
         } else {
@@ -143,11 +145,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestStoragePermissions() {
+        val perms = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(arrayOf(Manifest.permission.READ_MEDIA_VIDEO))
+            perms.add(Manifest.permission.READ_MEDIA_VIDEO)
         } else {
-            permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
+            perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
+        perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        perms.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+        permissionLauncher.launch(perms.toTypedArray())
     }
 
     override fun onDestroy() {

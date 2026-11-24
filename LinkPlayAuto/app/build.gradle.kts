@@ -51,6 +51,7 @@ dependencies {
 
     // Android Auto / Car App Library
     implementation("androidx.car.app:app:1.4.0-rc01")
+    implementation("androidx.car.app:app-projected:1.4.0-rc01")
 
     // Media3 for Android Auto Media Browser & Audio Playback
     implementation("androidx.media3:media3-session:1.2.1")
