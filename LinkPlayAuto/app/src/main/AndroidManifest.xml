@@ -13,7 +13,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
 
     <application
         android:allowBackup="true"
@@ -45,11 +44,20 @@
         <meta-data
             android:name="androidx.car.app.minCarAppApiLevel"
             android:value="1" />
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
 
-        <!-- 1. Media Library Service (Grid View with Video Thumbnails, In-Car Audio & Launcher Visibility) -->
+        <!-- Car App Library Service (Hardware Accelerated In-Car Video Playback on Car Surface) -->
+        <service
+            android:name=".car.LinkPlayAutoSessionService"
+            android:label="@string/app_name"
+            android:icon="@android:drawable/ic_media_play"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+
+        <!-- Media Service (Fallback / Media Browser for Android Auto) -->
         <service
             android:name=".service.LinkPlayMediaService"
             android:label="@string/app_name"
@@ -57,7 +65,6 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>

@@ -3,6 +3,7 @@ package com.linkplay.auto.car
 import android.content.Context
 import androidx.car.app.CarAppService
 import androidx.car.app.Session
+import androidx.car.app.SessionInfo
 import androidx.car.app.validation.HostValidator
 import com.linkplay.auto.server.LocalMediaServer
 
@@ -31,6 +32,11 @@ class LinkPlayAutoSessionService : CarAppService() {
     }
 
     override fun onCreateSession(): Session {
+        ensureServerStarted(applicationContext)
+        return LinkPlayAutoSession()
+    }
+
+    override fun onCreateSession(sessionInfo: SessionInfo): Session {
         ensureServerStarted(applicationContext)
         return LinkPlayAutoSession()
     }
