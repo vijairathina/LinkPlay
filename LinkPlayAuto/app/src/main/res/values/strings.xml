@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">LinkPlayAuto</string>
+    <string name="app_title">LinkPlayAuto - In-Car Web Video</string>
+    <string name="car_status_connected">Android Auto: Connected</string>
+    <string name="car_status_waiting">Android Auto: Waiting for connection...</string>
+    <string name="server_address_hint">Companion Server (e.g. 192.168.0.14:8080)</string>
+    <string name="mode_server">Companion Server Player</string>
+    <string name="mode_local">Local Phone Videos</string>
+    <string name="action_connect">Connect &amp; Preview</string>
+    <string name="action_scan_local">Refresh Local Videos</string>
+</resources>

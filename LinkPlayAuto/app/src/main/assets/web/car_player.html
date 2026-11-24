@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LinkPlayAuto In-Car Player</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+    #app-container {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      background: #090D14;
+    }
+    /* Top Bar */
+    header {
+      height: 52px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #38BDF8;
+      letter-spacing: 0.5px;
+    }
+    .brand svg {
+      width: 24px;
+      height: 24px;
+      fill: #38BDF8;
+    }
+    .source-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.7);
+      padding: 4px;
+      border-radius: 8px;
+    }
+    .source-tab {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #94A3B8;
+      border: none;
+      background: transparent;
+      transition: all 0.2s;
+    }
+    .source-tab.active {
+      background: #0284C7;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+    }
+    .top-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn:hover, .icon-btn:active {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    /* Main Layout: Video + Playlist */
+    .content-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Video Section */
+    .video-wrapper {
+      flex: 1;
+      height: 100%;
+      background: #000;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+    /* Overlay Title & Quick Controls */
+    .video-overlay {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: 10;
+    }
+    .video-wrapper:hover .video-overlay,
+    .video-wrapper.show-overlay .video-overlay {
+      opacity: 1;
+    }
+    .now-playing-badge {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(8px);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #F8FAFC;
+      max-width: 70%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* Center Play/Pause Large Action on Car Tap */
+    .touch-controls {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+    .touch-controls.visible {
+      opacity: 1;
+    }
+    .ctrl-pill {
+      background: rgba(0, 0, 0, 0.7);
+      padding: 14px 28px;
+      border-radius: 40px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #38BDF8;
+      border: 2px solid rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+    }
+    /* Playlist Drawer */
+    .playlist-panel {
+      width: 320px;
+      height: 100%;
+      background: #111827;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s ease;
+      z-index: 15;
+    }
+    .playlist-panel.hidden {
+      transform: translateX(100%);
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+    }
+    .playlist-header {
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #94A3B8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .playlist-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .playlist-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .playlist-item:hover, .playlist-item:active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+    .playlist-item.active {
+      background: rgba(2, 132, 199, 0.3);
+      border-color: #0284C7;
+    }
+    .item-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #F1F5F9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-meta {
+      font-size: 0.75rem;
+      color: #94A3B8;
+      display: flex;
+      justify-content: space-between;
+    }
+    /* Iframe fallback for companion server */
+    #server-frame {
+      display: none;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
+        LinkPlayAuto
+      </div>
+      <div class="source-tabs">
+        <button id="tab-local" class="source-tab active" onclick="switchMode('local')">📱 Local Videos</button>
+        <button id="tab-server" class="source-tab" onclick="switchMode('server')">🖥️ Server Web</button>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" onclick="togglePlaylist()">☰ List (<span id="video-count">0</span>)</button>
+        <button class="icon-btn" onclick="refreshList()">🔄</button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Native HTML5 Video Section -->
+      <div id="video-container" class="video-wrapper" onclick="handleVideoClick()">
+        <video id="videoPlayer" controls autoplay playsinline></video>
+        <div class="video-overlay">
+          <div id="now-playing-title" class="now-playing-badge">Ready to Play</div>
+        </div>
+        <div id="touch-controls" class="touch-controls">
+          <div id="touch-pill" class="ctrl-pill">PLAY</div>
+        </div>
+      </div>
+
+      <!-- Optional Embedded Companion Server Iframe -->
+      <iframe id="server-frame" src="about:blank"></iframe>
+
+      <!-- Playlist Rail -->
+      <div id="playlist-panel" class="playlist-panel">
+        <div class="playlist-header">
+          <span>Available Videos</span>
+          <button class="icon-btn" style="padding: 2px 8px;" onclick="togglePlaylist()">✕</button>
+        </div>
+        <div id="playlist-list" class="playlist-list">
+          <div style="padding: 20px; text-align: center; color: #64748B;">Scanning videos...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let videos = [];
+    let currentIndex = 0;
+    let currentMode = 'local';
+    let companionServer = 'http://192.168.0.14:8080';
+    const player = document.getElementById('videoPlayer');
+    const serverFrame = document.getElementById('server-frame');
+    const videoContainer = document.getElementById('video-container');
+    const playlistPanel = document.getElementById('playlist-panel');
+    const titleBadge = document.getElementById('now-playing-title');
+    const videoCount = document.getElementById('video-count');
+    const touchControls = document.getElementById('touch-controls');
+    const touchPill = document.getElementById('touch-pill');
+
+    // Fetch initial settings & videos
+    async function init() {
+      try {
+        const setRes = await fetch('/api/settings');
+        if (setRes.ok) {
+          const cfg = await setRes.json();
+          if (cfg.companionServer) companionServer = cfg.companionServer;
+        }
+      } catch (e) {}
+
+      await refreshList();
+    }
+
+    async function refreshList() {
+      try {
+        const res = await fetch('/api/videos');
+        if (res.ok) {
+          videos = await res.json();
+          videoCount.innerText = videos.length;
+          renderPlaylist();
+          if (videos.length > 0 && !player.src) {
+            playVideoIndex(0);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load videos:", e);
+      }
+    }
+
+    function renderPlaylist() {
+      const container = document.getElementById('playlist-list');
+      if (videos.length === 0) {
+        container.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748B;">No local videos found.<br>Connect to companion server or store videos on device.</div>';
+        return;
+      }
+      container.innerHTML = videos.map((v, i) => `
+        <div class="playlist-item ${i === currentIndex ? 'active' : ''}" onclick="playVideoIndex(${i})">
+          <div class="item-title">${escapeHtml(v.title)}</div>
+          <div class="item-meta">
+            <span>⏱ ${v.durationFormatted || '00:00'}</span>
+            <span>💾 ${(v.size / (1024*1024)).toFixed(1)} MB</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function playVideoIndex(index) {
+      if (index < 0 || index >= videos.length) return;
+      currentIndex = index;
+      const v = videos[index];
+      player.src = v.url;
+      player.play().catch(e => console.log("Autoplay waiting for gesture:", e));
+      titleBadge.innerText = v.title;
+      renderPlaylist();
+      flashTouchPill("PLAYING: " + v.title.substring(0, 24));
+    }
+
+    function togglePlay() {
+      if (currentMode === 'server') {
+        try {
+          serverFrame.contentWindow.postMessage({ action: 'togglePlay' }, '*');
+        } catch (e) {}
+        return;
+      }
+      if (player.paused) {
+        player.play();
+        flashTouchPill("PLAY");
+      } else {
+        player.pause();
+        flashTouchPill("PAUSE");
+      }
+    }
+
+    function nextVideo() {
+      if (currentMode === 'server') {
+        try {
+          serverFrame.contentWindow.postMessage({ action: 'next' }, '*');
+        } catch (e) {}
+        return;
+      }
+      if (videos.length === 0) return;
+      const nextIdx = (currentIndex + 1) % videos.length;
+      playVideoIndex(nextIdx);
+    }
+
+    function prevVideo() {
+      if (currentMode === 'server') {
+        try {
+          serverFrame.contentWindow.postMessage({ action: 'prev' }, '*');
+        } catch (e) {}
+        return;
+      }
+      if (videos.length === 0) return;
+      const prevIdx = (currentIndex - 1 + videos.length) % videos.length;
+      playVideoIndex(prevIdx);
+    }
+
+    function seekBy(seconds) {
+      if (player) {
+        player.currentTime = Math.max(0, Math.min(player.duration || 0, player.currentTime + seconds));
+        flashTouchPill((seconds > 0 ? "+" : "") + seconds + "s");
+      }
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('tab-local').classList.toggle('active', mode === 'local');
+      document.getElementById('tab-server').classList.toggle('active', mode === 'server');
+
+      if (mode === 'local') {
+        serverFrame.style.display = 'none';
+        videoContainer.style.display = 'flex';
+        playlistPanel.classList.remove('hidden');
+        if (videos.length > 0 && !player.src) playVideoIndex(0);
+      } else {
+        player.pause();
+        videoContainer.style.display = 'none';
+        playlistPanel.classList.add('hidden');
+        serverFrame.style.display = 'block';
+        if (serverFrame.src === 'about:blank' || !serverFrame.src) {
+          serverFrame.src = companionServer;
+        }
+      }
+    }
+
+    function togglePlaylist() {
+      playlistPanel.classList.toggle('hidden');
+    }
+
+    function handleVideoClick() {
+      togglePlay();
+    }
+
+    function flashTouchPill(text) {
+      touchPill.innerText = text;
+      touchControls.classList.add('visible');
+      clearTimeout(window._pillTimer);
+      window._pillTimer = setTimeout(() => {
+        touchControls.classList.remove('visible');
+      }, 1200);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.innerText = text;
+      return div.innerHTML;
+    }
+
+    player.onended = () => {
+      nextVideo();
+    };
+
+    // Global bridge methods for Android Auto action callbacks
+    window.LinkPlay = {
+      togglePlay: togglePlay,
+      nextVideo: nextVideo,
+      prevVideo: prevVideo,
+      seekBy: seekBy,
+      switchMode: switchMode,
+      refresh: refreshList,
+      setServerUrl: function(url) {
+        companionServer = url;
+        if (currentMode === 'server') serverFrame.src = url;
+      }
+    };
+
+    window.onload = init;
+  </script>
+</body>
+</html>
