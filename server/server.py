@@ -2567,23 +2567,30 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             return
 
         # 2.2. Direct Android App Installer (.apk download)
-        elif norm_path in ('/LinkPlay.apk', '/TVFileHub.apk', '/linkplay.apk', '/tvfilehub.apk', '/app.apk') or norm_path.lower().endswith('.apk'):
+        elif norm_path in ('/LinkPlay.apk', '/TVFileHub.apk', '/linkplay.apk', '/tvfilehub.apk', '/app.apk', '/LinkPlayAuto.apk', '/linkplayauto.apk') or norm_path.lower().endswith('.apk'):
             apk_filename = os.path.basename(norm_path)
             cands = [
                 os.path.join(PUBLIC_DIR, apk_filename),
-                os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
-                os.path.join(PUBLIC_DIR, 'TVFileHub.apk'),
                 os.path.join(BASE_DIR, apk_filename),
-                os.path.join(BASE_DIR, 'LinkPlay.apk'),
-                os.path.join(BASE_DIR, 'TVFileHub.apk'),
-                os.path.join(PUBLIC_DIR, 'app.apk')
             ]
+            if 'auto' in apk_filename.lower():
+                cands.append(os.path.join(PUBLIC_DIR, 'LinkPlayAuto.apk'))
+                cands.append(os.path.join(BASE_DIR, 'LinkPlayAuto.apk'))
+            else:
+                cands.extend([
+                    os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
+                    os.path.join(PUBLIC_DIR, 'TVFileHub.apk'),
+                    os.path.join(BASE_DIR, 'LinkPlay.apk'),
+                    os.path.join(BASE_DIR, 'TVFileHub.apk'),
+                    os.path.join(PUBLIC_DIR, 'app.apk')
+                ])
             found_apk = next((c for c in cands if os.path.exists(c) and os.path.isfile(c)), None)
             if found_apk:
                 file_size = os.path.getsize(found_apk)
+                out_name = os.path.basename(found_apk)
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/vnd.android.package-archive')
-                self.send_header('Content-Disposition', 'attachment; filename="LinkPlay.apk"')
+                self.send_header('Content-Disposition', f'attachment; filename="{out_name}"')
                 self.send_header('Content-Length', str(file_size))
                 self.send_header('Cache-Control', 'no-cache')
                 self.send_header('Access-Control-Allow-Origin', '*')
@@ -2593,7 +2600,7 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                         self.wfile.write(chunk)
                 return
             else:
-                self.send_error(404, 'LinkPlay APK not found on server')
+                self.send_error(404, f'{apk_filename} not found on server')
                 return
 
         # 2.25. Video Thumbnail API (JPEG Image Generation & Cache)
