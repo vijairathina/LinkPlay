@@ -33,6 +33,27 @@ class LinkPlayMediaService : MediaLibraryService() {
     private val TAG = "LinkPlayMediaService"
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
+    private val thumbnailCache = android.util.LruCache<Long, ByteArray>(50)
+
+    private fun getVideoThumbnailBytes(videoId: Long): ByteArray? {
+        thumbnailCache.get(videoId)?.let { return it }
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val contentUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videoId)
+                val bitmap = contentResolver.loadThumbnail(contentUri, android.util.Size(320, 240), null)
+                val stream = java.io.ByteArrayOutputStream()
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, stream)
+                val bytes = stream.toByteArray()
+                thumbnailCache.put(videoId, bytes)
+                bytes
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Thumbnail generation failed for video $videoId: ${e.message}")
+            null
+        }
+    }
 
     companion object {
         const val ROOT_ID = "linkplay_auto_root"
@@ -94,6 +115,8 @@ class LinkPlayMediaService : MediaLibraryService() {
             ): ListenableFuture<LibraryResult<MediaItem>> {
                 val extras = Bundle().apply {
                     putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
+                    // REQUIRED by Android Auto to enable Grid View
+                    putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true)
                     // 2 = CONTENT_STYLE_GRID_ITEM_HINT_VALUE (show grid cards with video thumbnails)
                     putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
                     putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 2)
@@ -124,23 +147,38 @@ class LinkPlayMediaService : MediaLibraryService() {
                 val videos = LocalMediaScanner.scanVideos(applicationContext)
                 val mediaItems = videos.map { v ->
                     val contentUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v.id)
+                    try {
+                        applicationContext.grantUriPermission(
+                            browser.packageName,
+                            contentUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "grantUriPermission failed: ${e.message}")
+                    }
+
                     val itemExtras = Bundle().apply {
-                        putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 2) // Grid with thumbnail
+                        putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 2) // Grid card with thumbnail
+                    }
+
+                    val thumbBytes = getVideoThumbnailBytes(v.id)
+                    val metaBuilder = MediaMetadata.Builder()
+                        .setTitle(v.title)
+                        .setSubtitle(v.durationFormatted)
+                        .setArtist("LinkPlay Video")
+                        .setArtworkUri(contentUri)
+                        .setIsPlayable(true)
+                        .setIsBrowsable(false)
+                        .setExtras(itemExtras)
+
+                    if (thumbBytes != null) {
+                        metaBuilder.setArtworkData(thumbBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                     }
 
                     MediaItem.Builder()
                         .setMediaId(v.id.toString())
                         .setUri(contentUri)
-                        .setMediaMetadata(
-                            MediaMetadata.Builder()
-                                .setTitle(v.title)
-                                .setSubtitle(v.durationFormatted)
-                                .setArtworkUri(contentUri)
-                                .setIsPlayable(true)
-                                .setIsBrowsable(false)
-                                .setExtras(itemExtras)
-                                .build()
-                        )
+                        .setMediaMetadata(metaBuilder.build())
                         .build()
                 }
                 return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), params))
@@ -151,23 +189,43 @@ class LinkPlayMediaService : MediaLibraryService() {
                 controller: MediaSession.ControllerInfo,
                 mediaItems: MutableList<MediaItem>
             ): ListenableFuture<MutableList<MediaItem>> {
-                player?.let { p ->
-                    val playableItems = mediaItems.map { item ->
-                        val idLong = item.mediaId.toLongOrNull()
-                        val uri = if (idLong != null) {
-                            ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, idLong)
-                        } else {
-                            item.requestMetadata.mediaUri ?: Uri.EMPTY
-                        }
-                        item.buildUpon().setUri(uri).build()
+                val videos = LocalMediaScanner.scanVideos(applicationContext)
+                val playableItems = mediaItems.map { item ->
+                    val idLong = item.mediaId.toLongOrNull()
+                    val video = videos.find { it.id == idLong }
+                    val uri = if (idLong != null) {
+                        ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, idLong)
+                    } else {
+                        item.requestMetadata.mediaUri ?: Uri.EMPTY
                     }
+                    val title = video?.title ?: item.mediaMetadata.title?.toString() ?: "Video $idLong"
+                    val thumbBytes = if (idLong != null) getVideoThumbnailBytes(idLong) else null
+
+                    val metaBuilder = MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setSubtitle(video?.durationFormatted ?: "")
+                        .setArtist("LinkPlay Video")
+                        .setArtworkUri(uri)
+                        .setIsPlayable(true)
+
+                    if (thumbBytes != null) {
+                        metaBuilder.setArtworkData(thumbBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                    }
+
+                    item.buildUpon()
+                        .setUri(uri)
+                        .setMediaMetadata(metaBuilder.build())
+                        .build()
+                }.toMutableList()
+
+                player?.let { p ->
                     p.setMediaItems(playableItems)
                     p.prepare()
                     p.playWhenReady = true
                     p.play()
                     Log.i(TAG, "Started playback of ${playableItems.size} items in car audio")
                 }
-                return Futures.immediateFuture(mediaItems)
+                return Futures.immediateFuture(playableItems)
             }
         }
 
