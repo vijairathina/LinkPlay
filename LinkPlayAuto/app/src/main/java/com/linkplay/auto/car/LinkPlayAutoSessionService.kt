@@ -32,6 +32,7 @@ class LinkPlayAutoSessionService : CarAppService() {
 
     override fun onCreateSession(): Session {
         ensureServerStarted(applicationContext)
+        com.linkplay.auto.service.LinkPlayMediaService.ensureStarted(applicationContext)
         return LinkPlayAutoSession()
     }
 
