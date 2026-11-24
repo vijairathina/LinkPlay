@@ -40,6 +40,7 @@ dependencies {
 
     // Android for Cars App Library
     implementation(libs.androidx.car.app)
+    implementation(libs.androidx.car.app.projected)
 
     // Media3 Session & ExoPlayer for Android Auto
     implementation(libs.androidx.media3.session)

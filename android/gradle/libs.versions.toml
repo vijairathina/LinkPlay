@@ -69,6 +69,7 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 
 # Android Auto / Car App Library
 androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
+androidx-car-app-projected = { group = "androidx.car.app", name = "app-projected", version.ref = "carApp" }
 
 # Barcode & QR Code
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }

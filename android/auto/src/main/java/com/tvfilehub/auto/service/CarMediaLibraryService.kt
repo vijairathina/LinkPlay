@@ -17,6 +17,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.LibraryResult
@@ -92,7 +93,9 @@ class CarMediaLibraryService : MediaLibraryService() {
             .setSeekBackIncrementMs(10000)
             .setSeekForwardIncrementMs(10000)
             .setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-            .build()
+            .build().apply {
+                setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            }
 
         exo.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
