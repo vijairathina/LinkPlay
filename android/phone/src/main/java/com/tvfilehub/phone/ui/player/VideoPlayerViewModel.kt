@@ -150,22 +150,24 @@ class VideoPlayerViewModel(
         episode: com.tvfilehub.core.models.TorrentEpisode,
         onPlayReady: (streamUrl: String, title: String) -> Unit
     ) {
+        val host = com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()
+        val streamUrl = if (episode.streamUrl.isNotBlank()) {
+            episode.streamUrl
+        } else if (episode.isDownloaded) {
+            "http://$host:8080/files/${java.net.URLEncoder.encode(episode.name, "UTF-8")}"
+        } else {
+            "http://$host:8889/${episode.index}"
+        }
+        val title = if (episode.name.isNotBlank()) episode.name else "${item.cleanTitle} - Episode ${episode.index + 1}"
+        // Open player immediately so user sees buffering UI instead of waiting on network
+        onPlayReady(streamUrl, title)
+
         viewModelScope.launch {
             torrentRepository.startTorrent(
                 file = item.name,
                 fileIdx = episode.index,
                 episode = episode.name
             )
-            val host = com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()
-            val streamUrl = if (episode.streamUrl.isNotBlank()) {
-                episode.streamUrl
-            } else if (episode.isDownloaded) {
-                "http://$host:8080/files/${java.net.URLEncoder.encode(episode.name, "UTF-8")}"
-            } else {
-                "http://$host:8889/${episode.index}"
-            }
-            val title = if (episode.name.isNotBlank()) episode.name else "${item.cleanTitle} - Episode ${episode.index + 1}"
-            onPlayReady(streamUrl, title)
             loadData()
         }
     }
@@ -188,13 +190,12 @@ class VideoPlayerViewModel(
     }
 
     fun prioritizeTorrent(fileName: String, onPlayReady: ((streamUrl: String, title: String) -> Unit)? = null) {
+        if (onPlayReady != null) {
+            val streamUrl = "http://${com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()}:${com.tvfilehub.core.common.Constants.DEFAULT_TORRENT_STREAM_PORT}/0"
+            onPlayReady(streamUrl, fileName)
+        }
         viewModelScope.launch {
-            val res = torrentRepository.prioritize(fileName)
-            if (onPlayReady != null && res is AppResult.Success) {
-                val streamUrl = res.data.streamUrl 
-                    ?: "http://${com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()}:${com.tvfilehub.core.common.Constants.DEFAULT_TORRENT_STREAM_PORT}/"
-                onPlayReady(streamUrl, fileName)
-            }
+            torrentRepository.prioritize(fileName)
             loadData()
         }
     }
@@ -211,28 +212,21 @@ class VideoPlayerViewModel(
     }
 
     fun playDownloadingItem(item: DownloadItem, onPlayReady: (streamUrl: String, title: String) -> Unit) {
-        viewModelScope.launch {
-            val directUrl = item.streamUrl
-            if (!directUrl.isNullOrBlank() && item.priority == "Highest") {
-                onPlayReady(directUrl, item.cleanTitle)
-                return@launch
+        val rawUrl = item.streamUrl?.takeIf { it.isNotBlank() }
+            ?: "http://${com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()}:${com.tvfilehub.core.common.Constants.DEFAULT_TORRENT_STREAM_PORT}/0"
+        val playUrl = if (rawUrl.endsWith(":8889") || rawUrl.endsWith(":8889/")) {
+            rawUrl.trimEnd('/') + "/0"
+        } else {
+            rawUrl
+        }
+        // Open player immediately and let ExoPlayer buffer while server switches stream
+        onPlayReady(playUrl, item.cleanTitle)
+
+        if (item.priority != "Highest") {
+            viewModelScope.launch {
+                torrentRepository.prioritize(item.name)
+                loadData()
             }
-            // Prioritize torrent on server to ensure HTTP streaming is running
-            when (val res = torrentRepository.prioritize(item.name)) {
-                is AppResult.Success -> {
-                    val streamUrl = res.data.streamUrl 
-                        ?: item.streamUrl 
-                        ?: "http://${com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()}:${com.tvfilehub.core.common.Constants.DEFAULT_TORRENT_STREAM_PORT}/"
-                    onPlayReady(streamUrl, item.cleanTitle)
-                }
-                is AppResult.Error -> {
-                    val fallbackUrl = item.streamUrl 
-                        ?: "http://${com.tvfilehub.core.network.ApiClient.hostInterceptor.getServerHost()}:${com.tvfilehub.core.common.Constants.DEFAULT_TORRENT_STREAM_PORT}/"
-                    onPlayReady(fallbackUrl, item.cleanTitle)
-                }
-                else -> {}
-            }
-            loadData()
         }
     }
 

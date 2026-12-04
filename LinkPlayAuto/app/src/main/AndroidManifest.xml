@@ -42,7 +42,7 @@
             android:resource="@xml/automotive_app_desc" />
 
         <meta-data
-            android:name="androidx.car.app.minCarAppApiLevel"
+            android:name="androidx.car.app.minCarApiLevel"
             android:value="1" />
 
         <!-- Car App Library Service (Hardware Accelerated In-Car Video Playback on Car Surface) -->

@@ -226,7 +226,7 @@
                                 <span>Target Storage</span>
                             </div>
                             <div class="usb-target-path">Detecting storage...</div>
-                            <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
+                            <div class="usb-target-hint" style="font-size:14px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
                         </div>
                     </div>
 
@@ -239,7 +239,7 @@
                             </div>
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="queue-stats" id="queue-stats-display">0 files saved</div>
-                                <button class="action-btn-clean focusable" id="receiver-clear-list-btn" tabindex="0" title="Clear list history only" style="font-size:13px; padding:7px 18px; border-radius:10px; cursor:pointer;">🧹 Clear List</button>
+                                <button class="action-btn-clean focusable" id="receiver-clear-list-btn" tabindex="0" title="Clear list history only" style="font-size:17px; padding:7px 18px; border-radius:10px; cursor:pointer;">🧹 Clear List</button>
                             </div>
                         </div>
 
@@ -247,8 +247,8 @@
                             <!-- Empty State placeholder -->
                             <div class="empty-state" id="receiver-empty-state">
                                 <div class="empty-state-icon">📡</div>
-                                <div style="font-size:20px; font-weight:600; color:#fff;">Ready to receive files</div>
-                                <div style="font-size:15px; color:var(--text-muted); max-width:400px; text-align:center;">
+                                <div style="font-size:26px; font-weight:600; color:#fff;">Ready to receive files</div>
+                                <div style="font-size:20px; color:var(--text-muted); max-width:400px; text-align:center;">
                                     Connect an Android phone or PC to the same Wi-Fi, open the link above, and upload files.
                                 </div>
                             </div>
@@ -269,7 +269,7 @@
 
                         <div class="storage-capacity-bar-box">
                             <span class="capacity-text" id="storage-capacity-text">Detecting drive capacity...</span>
-                            <button class="osd-btn focusable" id="fm-refresh-btn" tabindex="0" style="padding:6px 14px; font-size:13px;">
+                            <button class="osd-btn focusable" id="fm-refresh-btn" tabindex="0" style="padding:6px 14px; font-size:17px;">
                                 <span>🔄</span>
                                 <span>Refresh</span>
                             </button>
@@ -345,15 +345,15 @@
                     <!-- Panel 1: Available Movies on Server (Completed & Ready to Play) -->
                     <div class="player-downloads-container amnis-downloads-container" id="player-available-container">
                         <div class="player-downloads-header amnis-downloads-header">
-                            <div class="panel-title" style="margin-bottom:0; font-size:22px; display:flex; align-items:center; gap:10px;">
+                            <div class="panel-title" style="margin-bottom:0; font-size:29px; display:flex; align-items:center; gap:10px;">
                                 <span style="color:#10b981;">🎬</span>
                                 <span>Completed Movies on Server</span>
                             </div>
                             <div style="display:flex; align-items:center; gap:14px;">
                                 <div class="queue-stats" id="player-available-stats">Loading...</div>
                                 <div class="player-sort-tabs" style="display:flex; gap:8px;">
-                                    <button class="osd-btn focusable active" id="btn-player-sort-recent" tabindex="0" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer; background:rgba(0,242,254,0.25); border-color:var(--primary-cyan);">🕒 Recent</button>
-                                    <button class="osd-btn focusable" id="btn-player-sort-az" tabindex="0" style="padding:4px 14px; font-size:12px; border-radius:6px; cursor:pointer;">🔤 A-Z</button>
+                                    <button class="osd-btn focusable" id="btn-player-sort-recent" tabindex="0" style="padding:4px 14px; font-size:16px; border-radius:6px; cursor:pointer;">🕒 Recent</button>
+                                    <button class="osd-btn focusable active" id="btn-player-sort-az" tabindex="0" style="padding:4px 14px; font-size:16px; border-radius:6px; cursor:pointer; background:rgba(0,242,254,0.25); border-color:var(--primary-cyan);">🔤 A-Z</button>
                                 </div>
                             </div>
                         </div>
@@ -365,7 +365,7 @@
                     <!-- Panel 2: Active & Queued Downloads on Server (Toggled via subtab) -->
                     <div class="player-downloads-container amnis-downloads-container" id="player-downloads-container" style="display:none;">
                         <div class="player-downloads-header amnis-downloads-header">
-                            <div class="panel-title" style="margin-bottom:0; font-size:22px; display:flex; align-items:center; gap:10px;">
+                            <div class="panel-title" style="margin-bottom:0; font-size:29px; display:flex; align-items:center; gap:10px;">
                                 <span style="color:#00f2fe;">⚡</span>
                                 <span>Active Downloads &amp; Background Queue</span>
                             </div>
@@ -479,7 +479,7 @@
                         <div class="osd-status-tag" id="osd-status-tag">Playing</div>
                         <div class="osd-seek-feedback" id="osd-seek-feedback" style="display:none;"></div>
                     </div>
-                    <div class="osd-hint-text" style="font-size:14px; color:var(--text-muted);">
+                    <div class="osd-hint-text" style="font-size:18px; color:var(--text-muted);">
                         ◄ / ► Seek 10s • [Enter] Play/Pause • [P] / [N] Prev/Next Video • [Return] Exit
                     </div>
                 </div>
@@ -495,7 +495,7 @@
     <div class="app-dialog-backdrop" id="episodes-dialog-backdrop">
         <div class="dialog-window" style="width: 860px; max-height: 82vh;">
             <div class="dialog-title" id="episodes-dialog-title">📑 Series Episodes &amp; Files</div>
-            <div class="dialog-body" id="episodes-dialog-subtitle" style="margin-bottom: 14px; color: var(--text-muted); font-size: 15px;">
+            <div class="dialog-body" id="episodes-dialog-subtitle" style="margin-bottom: 14px; color: var(--text-muted); font-size: 20px;">
                 Select an episode to play:
             </div>
             <div id="episodes-list-container" style="max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
@@ -511,7 +511,7 @@
     <div class="app-dialog-backdrop" id="audio-dialog-backdrop">
         <div class="dialog-window" style="width: 640px;">
             <div class="dialog-title">🌐 Audio Language Selection</div>
-            <div class="dialog-body" style="margin-bottom: 14px; color: var(--text-muted); font-size: 15px;">
+            <div class="dialog-body" style="margin-bottom: 14px; color: var(--text-muted); font-size: 20px;">
                 Select audio language track for playback:
             </div>
             <div id="audio-tracks-list" style="max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
@@ -530,7 +530,7 @@
             <div class="dialog-body" style="display:flex; flex-direction:column; gap:20px;">
                 <!-- Storage Destination Option -->
                 <div class="settings-group">
-                    <div class="settings-label" style="font-size:16px; font-weight:700; color:#fff; margin-bottom:8px;">💾 Received Files Storage Destination:</div>
+                    <div class="settings-label" style="font-size:21px; font-weight:700; color:#fff; margin-bottom:8px;">💾 Received Files Storage Destination:</div>
                     <div class="settings-options-row" id="settings-storage-options" style="display:flex; gap:12px; flex-wrap:wrap;">
                         <button class="settings-pill focusable" id="btn-storage-local" tabindex="0">
                             <span>📱</span>
@@ -545,14 +545,14 @@
                             <span>Server Storage</span>
                         </button>
                     </div>
-                    <div style="font-size:13px; color:var(--text-muted); margin-top:6px;" id="settings-storage-desc">
+                    <div style="font-size:17px; color:var(--text-muted); margin-top:6px;" id="settings-storage-desc">
                         Choose where received files are saved: <strong>Local Storage</strong> (TV internal flash), <strong>USB Drive</strong> (attached thumb drive/HDD), or <strong>Server</strong> (kept on companion host with zero TV space used).
                     </div>
                 </div>
 
                 <!-- Auto Torrent Background Download Option -->
                 <div class="settings-group">
-                    <div class="settings-label" style="font-size:16px; font-weight:700; color:#fff; margin-bottom:8px;">⚡ Auto Torrent Background Download:</div>
+                    <div class="settings-label" style="font-size:21px; font-weight:700; color:#fff; margin-bottom:8px;">⚡ Auto Torrent Background Download:</div>
                     <div class="settings-options-row" style="display:flex; gap:12px;">
                         <button class="settings-pill focusable active" id="btn-auto-torrent-on" tabindex="0">
                             <span>🚀</span>
@@ -563,14 +563,14 @@
                             <span>Manual (OFF)</span>
                         </button>
                     </div>
-                    <div style="font-size:13px; color:var(--text-muted); margin-top:6px;">
+                    <div style="font-size:17px; color:var(--text-muted); margin-top:6px;">
                         When ON, receiving a .torrent file immediately adds it to Video Player and starts downloading in the background.
                     </div>
                 </div>
 
                 <!-- Font Size Option -->
                 <div class="settings-group">
-                    <div class="settings-label" style="font-size:16px; font-weight:700; color:#fff; margin-bottom:8px;">🔍 TV Font Size Scaling:</div>
+                    <div class="settings-label" style="font-size:21px; font-weight:700; color:#fff; margin-bottom:8px;">🔍 TV Font Size Scaling:</div>
                     <div class="settings-options-row" style="display:flex; gap:12px;">
                         <button class="settings-pill focusable" id="btn-font-normal" tabindex="0">
                             <span>Standard (100%)</span>

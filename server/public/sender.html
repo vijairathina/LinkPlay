@@ -1078,10 +1078,10 @@
                         <span class="online-dot"></span>
                         <span>Online</span>
                     </div>
-                    <a href="/LinkPlay.apk" class="nav-install-btn" download title="Download and install LinkPlay Android App">
+                    <button type="button" class="nav-install-btn" onclick="openInstallModal()" title="Download LinkPlay for Android TV, Phone, or Samsung TV">
                         <span>📱</span>
-                        <span>Install App</span>
-                    </a>
+                        <span>App</span>
+                    </button>
                 </div>
             </div>
             <div class="nav-row-sub">
@@ -1552,5 +1552,6 @@
         fetchServerMedia();
         setInterval(fetchServerMedia, 4000);
     </script>
+    <script src="/install-modal.js"></script>
 </body>
 </html>

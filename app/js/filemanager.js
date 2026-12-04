@@ -311,8 +311,8 @@ window.FileManager = (function() {
             grid.innerHTML = `
                 <div class="empty-state" style="grid-column: 1 / -1; height: 350px;">
                     <div class="empty-state-icon">📂</div>
-                    <div style="font-size: 20px; font-weight: 600; color: #ffffff;">This folder is empty</div>
-                    <div style="font-size: 15px; color: var(--text-muted); margin-top: 8px;">Upload files from your phone or PC using File Receiver.</div>
+                    <div style="font-size: 26px; font-weight: 600; color: #ffffff;">This folder is empty</div>
+                    <div style="font-size: 20px; color: var(--text-muted); margin-top: 8px;">Upload files from your phone or PC using File Receiver.</div>
                 </div>
             `;
             return;
@@ -460,8 +460,8 @@ window.FileManager = (function() {
             grid.innerHTML = `
                 <div class="empty-state" style="grid-column: 1 / -1; height: 350px;">
                     <div class="empty-state-icon">🔌</div>
-                    <div style="font-size: 20px; font-weight: 600; color: #ffffff;">Please plug in a USB flash drive</div>
-                    <div style="font-size: 15px; color: var(--text-muted);">The drive will be automatically detected</div>
+                    <div style="font-size: 26px; font-weight: 600; color: #ffffff;">Please plug in a USB flash drive</div>
+                    <div style="font-size: 20px; color: var(--text-muted);">The drive will be automatically detected</div>
                 </div>
             `;
         }
@@ -473,7 +473,7 @@ window.FileManager = (function() {
             grid.innerHTML = `
                 <div class="empty-state" style="grid-column: 1 / -1; height: 350px;">
                     <div class="empty-state-icon">⚠️</div>
-                    <div style="font-size: 18px; color: var(--color-danger);">${msg}</div>
+                    <div style="font-size: 23px; color: var(--color-danger);">${msg}</div>
                 </div>
             `;
         }

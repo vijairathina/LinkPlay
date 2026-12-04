@@ -152,17 +152,38 @@ class MediaPlaybackManager(
 
                         override fun onPlayerError(error: PlaybackException) {
                             val isTorrentStream = _playbackState.value.mediaUrl.contains(":8889")
-                            if (isTorrentStream && retryCount < maxRetries) {
+                            val isDecoderError = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                                error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                                error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
+                            val isNetworkError = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                                error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                            if ((isTorrentStream && retryCount < maxRetries) ||
+                                (isNetworkError && retryCount < 4) ||
+                                (isDecoderError && retryCount < 2)
+                            ) {
                                 retryCount++
                                 _playbackState.value = _playbackState.value.copy(
                                     isBuffering = true,
-                                    isWaitingForBuffer = true,
-                                    errorMessage = "Buffering stream... Waiting for peer pieces (Retry $retryCount/$maxRetries)..."
+                                    isWaitingForBuffer = isTorrentStream,
+                                    errorMessage = when {
+                                        isTorrentStream -> "Buffering stream... Waiting for peer pieces (Retry $retryCount/$maxRetries)..."
+                                        isNetworkError -> "Reconnecting to server (Retry $retryCount/4)..."
+                                        else -> "Recovering video decoder (Retry $retryCount/2)..."
+                                    }
                                 )
                                 scope.launch {
-                                    delay(3000)
+                                    val waitMs = when {
+                                        isTorrentStream && retryCount <= 2 -> 800L
+                                        isTorrentStream -> 2000L
+                                        isNetworkError -> 2000L
+                                        else -> 800L
+                                    }
+                                    delay(waitMs)
                                     exoPlayer?.let { p ->
+                                        val pos = p.currentPosition.coerceAtLeast(0L)
                                         p.prepare()
+                                        if (pos > 0L) p.seekTo(pos)
                                         p.playWhenReady = true
                                     }
                                 }

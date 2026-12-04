@@ -83,7 +83,7 @@ fun TvHeaderBar(
                     Modifier
                         .then(if (homeTabFocusRequester != null) Modifier.focusRequester(homeTabFocusRequester) else Modifier)
                         .then(
-                            if (heroFocusRequester != null) {
+                            if (heroFocusRequester != null && currentDestination == TvDestination.Home) {
                                 Modifier.focusProperties { down = heroFocusRequester }
                             } else Modifier
                         )
@@ -122,7 +122,6 @@ fun TvTabButton(
     Box(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
             .clickable(onClick = onClick)
             .background(
                 color = when {
@@ -158,7 +157,6 @@ fun TvHeaderActionButton(
     Box(
         modifier = Modifier
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
             .clickable(onClick = onClick)
             .background(
                 color = if (isFocused) TvPrimary.copy(alpha = 0.3f) else TvPrimary.copy(alpha = 0.12f),

@@ -64,7 +64,7 @@ fun TvNavHost() {
         mutableStateOf(prefs.getString(Constants.PREF_KEY_SERVER_IP, Constants.DEFAULT_SERVER_HOST) ?: Constants.DEFAULT_SERVER_HOST)
     }
     var storageMode by remember {
-        mutableStateOf(prefs.getString(Constants.PREF_KEY_STORAGE_MODE, Constants.STORAGE_MODE_USB) ?: Constants.STORAGE_MODE_USB)
+        mutableStateOf(prefs.getString(Constants.PREF_KEY_STORAGE_MODE, Constants.STORAGE_MODE_SERVER) ?: Constants.STORAGE_MODE_SERVER)
     }
 
     val refreshDashboard = {
@@ -165,7 +165,7 @@ fun TvNavHost() {
                 currentDestination = currentDestination,
                 onSelectDestination = { currentDestination = it },
                 homeTabFocusRequester = homeTabFocusRequester,
-                heroFocusRequester = heroButtonFocusRequester
+                heroFocusRequester = if (currentDestination == TvDestination.Home) heroButtonFocusRequester else null
             )
 
             Box(modifier = Modifier.weight(1f)) {
@@ -185,7 +185,30 @@ fun TvNavHost() {
                         availableMovies = availableMovies,
                         currentlyDownloading = downloadingMovies,
                         onPlayMovie = { url, title -> playMedia(url, title, 0L) },
+                        onPlayEpisode = { item, ep ->
+                            val rawUrl = ep.streamUrl.takeIf { it.isNotBlank() }
+                                ?: "http://$serverIp:${Constants.DEFAULT_TORRENT_STREAM_PORT}/${ep.index}"
+                            val epTitle = ep.name.ifBlank { "${item.cleanTitle} - Episode ${ep.index + 1}" }
+                            playMedia(rawUrl, epTitle, 0L)
+                            scope.launch {
+                                TvApp.instance.torrentRepository.startTorrent(
+                                    file = item.name,
+                                    fileIdx = ep.index,
+                                    episode = ep.name
+                                )
+                                refreshDashboard()
+                            }
+                        },
                         onPrioritize = { fileName ->
+                            val dlItem = downloadingMovies.find { it.name == fileName }
+                            val rawUrl = dlItem?.streamUrl?.takeIf { it.isNotBlank() }
+                                ?: "http://$serverIp:${Constants.DEFAULT_TORRENT_STREAM_PORT}/0"
+                            val playUrl = if (rawUrl.endsWith(":8889") || rawUrl.endsWith(":8889/")) {
+                                rawUrl.trimEnd('/') + "/0"
+                            } else {
+                                rawUrl
+                            }
+                            playMedia(playUrl, dlItem?.cleanTitle ?: fileName, 0L)
                             scope.launch {
                                 TvApp.instance.torrentRepository.prioritize(fileName)
                                 refreshDashboard()

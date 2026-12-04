@@ -11,11 +11,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -23,6 +25,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,9 +42,12 @@ import com.tvfilehub.core.common.formatTime
 import com.tvfilehub.core.services.AudioTrackInfo
 import com.tvfilehub.core.services.MediaPlaybackManager
 import com.tvfilehub.tv.TvApp
+import com.tvfilehub.tv.ui.components.TvVideoThumbnailCache
 import com.tvfilehub.tv.ui.theme.TvBackground
 import com.tvfilehub.tv.ui.theme.TvFocusBorder
 import com.tvfilehub.tv.ui.theme.TvPrimary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,7 +70,8 @@ class TvPlaybackActivity : ComponentActivity() {
     private var playlistTitles = ArrayList<String>()
     private var currentPlaylistIndex: Int = 0
 
-    private val isOsdVisible = mutableStateOf(true)
+    private val isOsdVisible = mutableStateOf(false)
+    private val isSeekBarFocused = mutableStateOf(false)
     private val seekFeedbackText = mutableStateOf<String?>(null)
     private val seekPreviewState = mutableStateOf<SeekPreviewData?>(null)
     private val aspectFeedbackText = mutableStateOf<String?>(null)
@@ -74,6 +83,7 @@ class TvPlaybackActivity : ComponentActivity() {
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TvVideoThumbnailCache.isPaused = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         streamUrl = intent.getStringExtra(EXTRA_STREAM_URL) ?: ""
@@ -87,6 +97,16 @@ class TvPlaybackActivity : ComponentActivity() {
 
         if (streamUrl.isNotBlank()) {
             playbackManager.playMedia(streamUrl, videoTitle, initialSeekMs)
+            // Record immediately so this video moves to #1 in Recent Videos
+            CoroutineScope(Dispatchers.IO).launch {
+                TvApp.instance.mediaRepository.saveResumePoint(
+                    key = streamUrl,
+                    title = videoTitle,
+                    streamUrl = streamUrl,
+                    positionSec = (initialSeekMs / 1000).coerceAtLeast(0L),
+                    durationSec = 0L
+                )
+            }
         }
 
         // Asynchronously populate playlist from available movies if not explicitly provided
@@ -95,7 +115,13 @@ class TvPlaybackActivity : ComponentActivity() {
                 if (playlistUrls.isEmpty()) {
                     TvApp.instance.mediaRepository.getAvailableMovies().collect { result ->
                         if (result is com.tvfilehub.core.common.AppResult.Success) {
-                            val movies = result.data
+                            val prefs = getSharedPreferences("tvfilehub_tv_prefs", MODE_PRIVATE)
+                            val sortOrder = prefs.getString("tv_sort_order", "alpha") ?: "alpha"
+                            val movies = if (sortOrder == "recent") {
+                                result.data.sortedByDescending { (it.mtime ?: 0L).takeIf { m -> m > 0L } ?: (it.timestamp ?: 0L) }
+                            } else {
+                                result.data.sortedBy { it.cleanTitle.lowercase() }
+                            }
                             if (movies.isNotEmpty() && playlistUrls.isEmpty()) {
                                 val urls = ArrayList<String>()
                                 val titles = ArrayList<String>()
@@ -130,6 +156,12 @@ class TvPlaybackActivity : ComponentActivity() {
             val seekText by remember { seekFeedbackText }
             val seekPreview by remember { seekPreviewState }
             val aspectText by remember { aspectFeedbackText }
+
+            LaunchedEffect(playbackState.isEnded) {
+                if (playbackState.isEnded) {
+                    playNextVideo()
+                }
+            }
 
             Box(modifier = Modifier.fillMaxSize().background(TvBackground)) {
                 // ExoPlayer Surface
@@ -251,6 +283,25 @@ class TvPlaybackActivity : ComponentActivity() {
                     }
                 }
 
+                // Error Banner when playback fails
+                if (playbackState.isError && !playbackState.errorMessage.isNullOrBlank()) {
+                    Box(modifier = Modifier.fillMaxSize().padding(bottom = 110.dp), contentAlignment = Alignment.BottomCenter) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF7F1D1D).copy(alpha = 0.92f),
+                            border = BorderStroke(1.5.dp, Color(0xFFEF4444))
+                        ) {
+                            Text(
+                                text = "⚠ ${playbackState.errorMessage}",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                }
+
                 // 10-Foot TV OSD Overlay
                 AnimatedVisibility(
                     visible = osdShow,
@@ -258,10 +309,17 @@ class TvPlaybackActivity : ComponentActivity() {
                     exit = fadeOut(),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    val seekBarFocusRequester = remember { FocusRequester() }
+                    LaunchedEffect(osdShow) {
+                        if (osdShow) {
+                            runCatching { seekBarFocusRequester.requestFocus() }
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.45f))
+                            .background(Color.Black.copy(alpha = 0.25f))
                             .padding(horizontal = 48.dp, vertical = 32.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -291,20 +349,19 @@ class TvPlaybackActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Audio Language Track Button (Focusable & Clickable)
+                                // Audio Language Track Button (Transparent Glass)
                                 var isAudioBtnFocused by remember { mutableStateOf(false) }
                                 val audioTrackCount = playbackState.audioTrackInfos.size
                                 val audioTrackLabel = playbackState.selectedAudioTrack ?: if (audioTrackCount > 0) "Audio Track" else "Stereo"
                                 Surface(
                                     modifier = Modifier
                                         .onFocusChanged { isAudioBtnFocused = it.isFocused }
-                                        .focusable()
                                         .clickable { isAudioDialogVisible.value = true },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isAudioBtnFocused) TvPrimary else TvPrimary.copy(alpha = 0.18f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isAudioBtnFocused) TvPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
                                     border = BorderStroke(
                                         width = if (isAudioBtnFocused) 2.dp else 1.dp,
-                                        color = if (isAudioBtnFocused) Color.White else TvPrimary.copy(alpha = 0.5f)
+                                        color = if (isAudioBtnFocused) TvPrimary else Color.White.copy(alpha = 0.22f)
                                     )
                                 ) {
                                     Row(
@@ -315,50 +372,49 @@ class TvPlaybackActivity : ComponentActivity() {
                                         Icon(
                                             imageVector = Icons.Default.Language,
                                             contentDescription = "Audio Language",
-                                            tint = if (isAudioBtnFocused) TvBackground else TvPrimary,
+                                            tint = if (isAudioBtnFocused) TvPrimary else Color.White,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
-                                            text = "🌐 Audio: $audioTrackLabel",
-                                            color = if (isAudioBtnFocused) TvBackground else TvPrimary,
+                                            text = "Audio",
+                                            color = Color.White,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
 
-                                // Aspect Ratio Button
+                                // Aspect Ratio Button (Transparent Glass)
                                 var isAspectBtnFocused by remember { mutableStateOf(false) }
                                 Surface(
                                     modifier = Modifier
                                         .onFocusChanged { isAspectBtnFocused = it.isFocused }
-                                        .focusable()
                                         .clickable {
                                             playbackManager.cycleAspectRatio()
                                             aspectFeedbackText.value = playbackManager.aspectRatioMode.value.label
                                             scheduleFeedbackAutoHide()
                                         },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isAspectBtnFocused) TvPrimary else Color.White.copy(alpha = 0.08f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isAspectBtnFocused) TvPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
                                     border = BorderStroke(
                                         width = if (isAspectBtnFocused) 2.dp else 1.dp,
-                                        color = if (isAspectBtnFocused) Color.White else Color.White.copy(alpha = 0.2f)
+                                        color = if (isAspectBtnFocused) TvPrimary else Color.White.copy(alpha = 0.22f)
                                     )
                                 ) {
                                     Text(
                                         text = "📺 ${aspectMode.label}",
-                                        color = if (isAspectBtnFocused) TvBackground else Color.White,
+                                        color = Color.White,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                     )
                                 }
 
-                                // Exit Hint
+                                // Exit Hint (Transparent Glass)
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = Color.White.copy(alpha = 0.06f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
                                 ) {
                                     Text(
                                         text = "[BACK] Exit",
@@ -370,56 +426,122 @@ class TvPlaybackActivity : ComponentActivity() {
                             }
                         }
 
-                        // Center Play Controls: Previous, Play/Pause, Next
+                        // Center Play Controls: Previous, Play/Pause, Next (Transparent Glass)
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (playbackState.isBuffering) {
                                 CircularProgressIndicator(color = TvPrimary, strokeWidth = 4.dp)
                             } else {
+                                var isPrevFocused by remember { mutableStateOf(false) }
+                                var isPlayFocused by remember { mutableStateOf(false) }
+                                var isNextFocused by remember { mutableStateOf(false) }
+
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(32.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    IconButton(
-                                        onClick = { playPreviousVideo() },
-                                        modifier = Modifier.size(56.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.SkipPrevious,
-                                            contentDescription = "Previous Video",
-                                            tint = Color.White.copy(alpha = 0.9f),
-                                            modifier = Modifier.size(44.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .scale(if (isPrevFocused) 1.12f else 1f)
+                                            .onFocusChanged { isPrevFocused = it.isFocused }
+                                            .clickable {
+                                                resetOsdVisibility()
+                                                playPreviousVideo()
+                                            },
+                                        shape = CircleShape,
+                                        color = if (isPrevFocused) TvPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+                                        border = BorderStroke(
+                                            width = if (isPrevFocused) 2.dp else 1.dp,
+                                            color = if (isPrevFocused) TvPrimary else Color.White.copy(alpha = 0.25f)
                                         )
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.SkipPrevious,
+                                                contentDescription = "Previous Video",
+                                                tint = if (isPrevFocused) TvPrimary else Color.White,
+                                                modifier = Modifier.size(34.dp)
+                                            )
+                                        }
                                     }
 
-                                    IconButton(
-                                        onClick = { playbackManager.togglePlayPause() },
-                                        modifier = Modifier.size(80.dp)
-                                    ) {
-                                        Icon(
-                                            if (playbackState.isPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
-                                            contentDescription = "Play/Pause",
-                                            tint = TvPrimary,
-                                            modifier = Modifier.size(72.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .size(82.dp)
+                                            .scale(if (isPlayFocused) 1.10f else 1f)
+                                            .onFocusChanged { isPlayFocused = it.isFocused }
+                                            .clickable {
+                                                resetOsdVisibility()
+                                                playbackManager.togglePlayPause()
+                                            },
+                                        shape = CircleShape,
+                                        color = if (isPlayFocused) TvPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.12f),
+                                        border = BorderStroke(
+                                            width = if (isPlayFocused) 2.5.dp else 1.dp,
+                                            color = if (isPlayFocused) TvPrimary else Color.White.copy(alpha = 0.30f)
                                         )
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                contentDescription = "Play/Pause",
+                                                tint = if (isPlayFocused) TvPrimary else Color.White,
+                                                modifier = Modifier.size(46.dp)
+                                            )
+                                        }
                                     }
 
-                                    IconButton(
-                                        onClick = { playNextVideo() },
-                                        modifier = Modifier.size(56.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.SkipNext,
-                                            contentDescription = "Next Video",
-                                            tint = Color.White.copy(alpha = 0.9f),
-                                            modifier = Modifier.size(44.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .scale(if (isNextFocused) 1.12f else 1f)
+                                            .onFocusChanged { isNextFocused = it.isFocused }
+                                            .clickable {
+                                                resetOsdVisibility()
+                                                playNextVideo()
+                                            },
+                                        shape = CircleShape,
+                                        color = if (isNextFocused) TvPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+                                        border = BorderStroke(
+                                            width = if (isNextFocused) 2.dp else 1.dp,
+                                            color = if (isNextFocused) TvPrimary else Color.White.copy(alpha = 0.25f)
                                         )
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.SkipNext,
+                                                contentDescription = "Next Video",
+                                                tint = if (isNextFocused) TvPrimary else Color.White,
+                                                modifier = Modifier.size(34.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        // Bottom Scrubber Bar
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        // Bottom Timeline (Default OSD focus: Left/Right seeks, OK toggles Play/Pause, Up goes to controls)
+                        val seekFocused by remember { isSeekBarFocused }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(seekBarFocusRequester)
+                                .onFocusChanged { isSeekBarFocused.value = it.isFocused }
+                                .clickable {
+                                    resetOsdVisibility()
+                                    playbackManager.togglePlayPause()
+                                }
+                                .background(
+                                    color = Color.White.copy(alpha = if (seekFocused) 0.12f else 0.05f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    width = if (seekFocused) 1.5.dp else 1.dp,
+                                    color = if (seekFocused) TvPrimary else Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
                             val dur = playbackState.durationMs
                             val displayPos = seekPreview?.targetPositionMs ?: playbackState.currentPositionMs
                             val progress = if (dur > 0) (displayPos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
@@ -482,6 +604,7 @@ class TvPlaybackActivity : ComponentActivity() {
     }
 
     private fun playNextVideo() {
+        saveResumePosition()
         if (playlistUrls.isNotEmpty() && currentPlaylistIndex + 1 < playlistUrls.size) {
             currentPlaylistIndex++
             val nextUrl = playlistUrls[currentPlaylistIndex]
@@ -489,6 +612,15 @@ class TvPlaybackActivity : ComponentActivity() {
             streamUrl = nextUrl
             videoTitle = nextTitle
             playbackManager.playMedia(nextUrl, nextTitle, 0L)
+            CoroutineScope(Dispatchers.IO).launch {
+                TvApp.instance.mediaRepository.saveResumePoint(
+                    key = nextUrl,
+                    title = nextTitle,
+                    streamUrl = nextUrl,
+                    positionSec = 0L,
+                    durationSec = 0L
+                )
+            }
             showSeekFeedback("⏭ $nextTitle")
         } else {
             showSeekFeedback("End of Playlist")
@@ -496,6 +628,7 @@ class TvPlaybackActivity : ComponentActivity() {
     }
 
     private fun playPreviousVideo() {
+        saveResumePosition()
         val curPos = playbackManager.playbackState.value.currentPositionMs
         if (curPos > 5000L) {
             playbackManager.seekTo(0L)
@@ -517,9 +650,10 @@ class TvPlaybackActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        resetOsdVisibility()
+        val wasOsdVisible = isOsdVisible.value
 
         if (isAudioDialogVisible.value) {
+            resetOsdVisibility()
             if (keyCode == KeyEvent.KEYCODE_BACK) {
                 isAudioDialogVisible.value = false
                 return true
@@ -527,18 +661,46 @@ class TvPlaybackActivity : ComponentActivity() {
             return super.onKeyDown(keyCode, event)
         }
 
+        // If OSD is visible and user is focused on the Bottom Seek Bar, Left/Right seeks directly
+        if (wasOsdVisible && isSeekBarFocused.value &&
+            (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        ) {
+            resetOsdVisibility()
+            performSeekStep(if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -10000L else 10000L, showOsd = true)
+            return true
+        }
+
+        // When OSD is visible, let D-pad Left/Right/Up/Down/Center navigate and click
+        // the focused OSD buttons (defaulting to Play/Pause, then Left=Prev / Right=Next, Down=SeekBar).
+        if (wasOsdVisible && keyCode in setOf(
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER
+            )
+        ) {
+            resetOsdVisibility()
+            return super.onKeyDown(keyCode, event)
+        }
+
         return when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_L -> {
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_L -> {
                 isAudioDialogVisible.value = true
                 resetOsdVisibility()
                 true
             }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                resetOsdVisibility()
+                true
+            }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                performSeekStep(-10000L)
+                performSeekStep(-10000L, showOsd = false)
                 true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                performSeekStep(10000L)
+                performSeekStep(10000L, showOsd = false)
                 true
             }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD, KeyEvent.KEYCODE_P -> {
@@ -551,6 +713,8 @@ class TvPlaybackActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 playbackManager.togglePlayPause()
+                val nowPlaying = playbackManager.playbackState.value.isPlaying
+                showSeekFeedback(if (nowPlaying) "▶ Playing" else "⏸ Paused")
                 true
             }
             KeyEvent.KEYCODE_PROG_RED -> {
@@ -581,7 +745,7 @@ class TvPlaybackActivity : ComponentActivity() {
         }
     }
 
-    private fun performSeekStep(stepDeltaMs: Long) {
+    private fun performSeekStep(stepDeltaMs: Long, showOsd: Boolean = false) {
         val currentDuration = playbackManager.playbackState.value.durationMs
         val currentPos = playbackManager.playbackState.value.currentPositionMs
         val prevPreview = seekPreviewState.value
@@ -597,7 +761,12 @@ class TvPlaybackActivity : ComponentActivity() {
         )
 
         playbackManager.seekTo(targetPos)
-        resetOsdVisibility()
+        if (showOsd) {
+            resetOsdVisibility()
+        } else {
+            osdHideJob?.cancel()
+            isOsdVisible.value = false
+        }
 
         feedbackHideJob?.cancel()
         feedbackHideJob = lifecycleScope.launch {
@@ -624,16 +793,18 @@ class TvPlaybackActivity : ComponentActivity() {
     }
 
     private fun saveResumePosition() {
+        val url = streamUrl
+        val title = videoTitle
         val curSec = playbackManager.playbackState.value.currentPositionMs / 1000
         val durSec = playbackManager.playbackState.value.durationMs / 1000
-        if (streamUrl.isNotBlank() && curSec > 5) {
-            lifecycleScope.launch {
+        if (url.isNotBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
                 TvApp.instance.mediaRepository.saveResumePoint(
-                    key = streamUrl,
-                    title = videoTitle,
-                    streamUrl = streamUrl,
-                    positionSec = curSec,
-                    durationSec = durSec
+                    key = url,
+                    title = title,
+                    streamUrl = url,
+                    positionSec = curSec.coerceAtLeast(0L),
+                    durationSec = durSec.coerceAtLeast(0L)
                 )
             }
         }
@@ -646,6 +817,7 @@ class TvPlaybackActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        TvVideoThumbnailCache.isPaused = false
         playbackManager.release()
     }
 
@@ -756,7 +928,6 @@ fun TvAudioLanguageDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
                                     .clickable { onSelectTrack(track) },
                                 shape = RoundedCornerShape(10.dp),
                                 color = when {
@@ -827,7 +998,6 @@ fun TvAudioLanguageDialog(
                     Surface(
                         modifier = Modifier
                             .onFocusChanged { isCloseFocused = it.isFocused }
-                            .focusable()
                             .clickable(onClick = onDismiss),
                         shape = RoundedCornerShape(8.dp),
                         color = if (isCloseFocused) TvPrimary else Color.White.copy(alpha = 0.08f),

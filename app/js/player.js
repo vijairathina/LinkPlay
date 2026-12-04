@@ -369,7 +369,8 @@ window.Player = (function() {
             pendingResumeTime = 0;
         } else {
             const savedTime = getSavedResumePosition(videoResumeKey);
-            pendingResumeTime = (savedTime > 8) ? savedTime : 0;
+            const fallbackResume = (options && options.resumeTime && options.resumeTime > 8) ? options.resumeTime : 0;
+            pendingResumeTime = (savedTime > 8) ? savedTime : fallbackResume;
         }
 
         // Ensure both documentElement and body are 100% transparent so AVPlay hardware video plane is visible!
@@ -1269,7 +1270,7 @@ window.Player = (function() {
                     background: ${isActive ? 'linear-gradient(90deg, rgba(0, 242, 254, 0.25) 0%, rgba(123, 44, 191, 0.25) 100%)' : 'rgba(255, 255, 255, 0.08)'};
                     border: 1px solid ${isActive ? 'var(--primary-cyan)' : 'rgba(255, 255, 255, 0.15)'};
                     color: #fff;
-                    font-size: 16px;
+                    font-size: 21px;
                     font-weight: 600;
                     cursor: pointer;
                     width: 100%;
@@ -1279,7 +1280,7 @@ window.Player = (function() {
                     <span style="display:flex; align-items:center; gap:10px;">
                         <span>🔊</span>
                         <span>${tr.name}</span>
-                        ${tr.code ? `<span style="font-size:12px; opacity:0.6; text-transform:uppercase;">[${tr.code}]</span>` : ''}
+                        ${tr.code ? `<span style="font-size:16px; opacity:0.6; text-transform:uppercase;">[${tr.code}]</span>` : ''}
                     </span>
                     <span style="color:${isActive ? 'var(--primary-cyan)' : 'transparent'}; font-weight:700;">
                         ${isActive ? '✓ Active' : ''}

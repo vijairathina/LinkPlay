@@ -488,11 +488,42 @@ window.Navigation = (function() {
                 }
             } else if (direction === 'down') {
                 const isAvail = currentFocusedElement.id === 'subtab-available';
+                if (isAvail) {
+                    const activeSortBtn = document.querySelector('.player-sort-tabs .osd-btn.active') ||
+                                          document.getElementById('btn-player-sort-az') ||
+                                          document.getElementById('btn-player-sort-recent');
+                    if (activeSortBtn && isCandidateVisible(activeSortBtn)) {
+                        setFocus(activeSortBtn);
+                        return;
+                    }
+                }
                 const activeContainer = isAvail
                     ? document.getElementById('player-available-list')
                     : document.getElementById('player-downloads-list');
                 if (activeContainer) {
                     const firstBtn = activeContainer.querySelector('.action-btn-play.focusable, .player-download-card.focusable, .focusable:not([disabled])');
+                    if (firstBtn) { setFocus(firstBtn); return; }
+                }
+            }
+        }
+
+        // 7b. VIDEO PLAYER: Sort Buttons (Recent vs A-Z)
+        if (currentFocusedElement.id === 'btn-player-sort-recent' || currentFocusedElement.id === 'btn-player-sort-az') {
+            const recentBtn = document.getElementById('btn-player-sort-recent');
+            const azBtn = document.getElementById('btn-player-sort-az');
+            if (direction === 'left' && currentFocusedElement.id === 'btn-player-sort-az' && recentBtn) {
+                setFocus(recentBtn);
+                return;
+            } else if (direction === 'right' && currentFocusedElement.id === 'btn-player-sort-recent' && azBtn) {
+                setFocus(azBtn);
+                return;
+            } else if (direction === 'up') {
+                const subtab = document.querySelector('.player-subtab.active') || document.getElementById('subtab-available');
+                if (subtab) { setFocus(subtab); return; }
+            } else if (direction === 'down') {
+                const availList = document.getElementById('player-available-list');
+                if (availList) {
+                    const firstBtn = availList.querySelector('.action-btn-play.focusable, .player-download-card.focusable, .focusable:not([disabled])');
                     if (firstBtn) { setFocus(firstBtn); return; }
                 }
             }
@@ -508,6 +539,15 @@ window.Navigation = (function() {
                     const prevBtn = prevCard.querySelector('.action-btn-play.focusable') || prevCard.querySelector('.focusable');
                     if (prevBtn) { setFocus(prevBtn); return; }
                 } else {
+                    if (listContainer && listContainer.id === 'player-available-list') {
+                        const activeSortBtn = document.querySelector('.player-sort-tabs .osd-btn.active') ||
+                                              document.getElementById('btn-player-sort-az') ||
+                                              document.getElementById('btn-player-sort-recent');
+                        if (activeSortBtn && isCandidateVisible(activeSortBtn)) {
+                            setFocus(activeSortBtn);
+                            return;
+                        }
+                    }
                     const subtab = document.querySelector('.player-subtab.active') || document.getElementById('subtab-available');
                     if (subtab) { setFocus(subtab); return; }
                 }

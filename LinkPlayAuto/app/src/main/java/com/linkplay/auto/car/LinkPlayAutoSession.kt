@@ -6,6 +6,6 @@ import androidx.car.app.Session
 
 class LinkPlayAutoSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen {
-        return CarVideoPlayerScreen(carContext)
+        return CarVideoListScreen(carContext)
     }
 }

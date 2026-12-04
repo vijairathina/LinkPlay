@@ -62,7 +62,7 @@ fun TvHomeScreen(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tvfilehub_tv_prefs", Context.MODE_PRIVATE) }
     val initialSort = remember {
-        if (prefs.getString("tv_sort_order", "recent") == "alpha") TvSortOrder.ALPHA else TvSortOrder.RECENT
+        if (prefs.getString("tv_sort_order", "alpha") == "recent") TvSortOrder.RECENT else TvSortOrder.ALPHA
     }
     var sortOrder by remember { mutableStateOf(initialSort) }
 
@@ -669,7 +669,6 @@ fun TvHeroButton(
         modifier = modifier
             .scale(scale)
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable(interactionSource = interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

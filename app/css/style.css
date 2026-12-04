@@ -104,7 +104,7 @@ header.app-header {
 }
 
 .brand-title {
-    font-size: 26px;
+    font-size: 34px;
     font-weight: 700;
     letter-spacing: -0.5px;
     background: linear-gradient(90deg, #ffffff 40%, var(--primary-cyan) 100%);
@@ -113,7 +113,7 @@ header.app-header {
 }
 
 .brand-subtitle {
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 500;
     color: var(--text-muted);
     letter-spacing: 0.5px;
@@ -129,7 +129,7 @@ nav.app-nav {
 
 .nav-tab {
     padding: 14px 28px;
-    font-size: 18px;
+    font-size: 23px;
     font-weight: 600;
     color: var(--text-secondary);
     background: transparent;
@@ -168,7 +168,7 @@ nav.app-nav {
     padding: 8px 16px;
     background: rgba(255, 255, 255, 0.05);
     border-radius: 30px;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 500;
     display: flex;
     align-items: center;
@@ -246,7 +246,7 @@ main.app-main {
 }
 
 .panel-title {
-    font-size: 22px;
+    font-size: 29px;
     font-weight: 700;
     margin-bottom: 14px;
     display: flex;
@@ -333,7 +333,7 @@ main.app-main {
 }
 
 .qr-caption {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-secondary);
     text-align: center;
 }
@@ -352,7 +352,7 @@ main.app-main {
 .info-row {
     display: flex;
     justify-content: space-between;
-    font-size: 14px;
+    font-size: 18px;
 }
 
 .info-label {
@@ -385,7 +385,7 @@ main.app-main {
 }
 
 .usb-target-title {
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 600;
     color: #d8b4fe;
     margin-bottom: 6px;
@@ -395,7 +395,7 @@ main.app-main {
 }
 
 .usb-target-path {
-    font-size: 12px;
+    font-size: 16px;
     color: var(--text-secondary);
     word-break: break-all;
     font-family: Consolas, monospace;
@@ -410,7 +410,7 @@ main.app-main {
 }
 
 .queue-stats {
-    font-size: 14px;
+    font-size: 18px;
     color: var(--text-muted);
 }
 
@@ -449,7 +449,7 @@ main.app-main {
 }
 
 .transfer-filename {
-    font-size: 18px;
+    font-size: 23px;
     font-weight: 600;
     color: #ffffff;
     max-width: 70%;
@@ -459,7 +459,7 @@ main.app-main {
 }
 
 .transfer-status-badge {
-    font-size: 13px;
+    font-size: 17px;
     padding: 4px 12px;
     border-radius: 20px;
     font-weight: 600;
@@ -503,7 +503,7 @@ main.app-main {
 .transfer-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 14px;
+    font-size: 18px;
     color: var(--text-muted);
 }
 
@@ -518,7 +518,7 @@ main.app-main {
 }
 
 .empty-state-icon {
-    font-size: 54px;
+    font-size: 70px;
     opacity: 0.4;
 }
 
@@ -554,7 +554,7 @@ main.app-main {
     border: 2px solid rgba(255, 255, 255, 0.35);
     border-radius: 14px;
     color: #ffffff;
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 700;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -599,7 +599,7 @@ main.app-main {
 }
 
 .capacity-text {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-secondary);
 }
 
@@ -607,7 +607,7 @@ main.app-main {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 500;
     color: var(--text-muted);
     padding: 4px 10px;
@@ -665,7 +665,7 @@ main.app-main {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 28px;
+    font-size: 36px;
     margin-right: 14px;
     margin-bottom: 0;
     flex-shrink: 0;
@@ -702,7 +702,7 @@ main.app-main {
 }
 
 .file-name-text {
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 700;
     color: var(--text-primary);
     width: 100%;
@@ -724,7 +724,7 @@ main.app-main {
 }
 
 .file-meta-badge {
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-muted);
     background: rgba(255, 255, 255, 0.06);
@@ -746,7 +746,7 @@ main.app-main {
 
 .file-action-pill {
     display: inline-block;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 700;
     padding: 6px 14px;
     border-radius: 8px;
@@ -820,7 +820,7 @@ main.app-main {
 }
 
 .amnis-title {
-    font-size: 32px;
+    font-size: 42px;
     font-weight: 800;
     color: #ffffff;
     display: flex;
@@ -829,7 +829,7 @@ main.app-main {
 }
 
 .amnis-tagline {
-    font-size: 16px;
+    font-size: 21px;
     color: #c4b5fd;
     font-weight: 500;
 }
@@ -851,7 +851,7 @@ main.app-main {
     border: 1.5px solid rgba(255, 255, 255, 0.22);
     border-radius: 12px;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -859,11 +859,11 @@ main.app-main {
 }
 
 .player-header-btn .btn-icon {
-    font-size: 18px;
+    font-size: 23px;
 }
 
 .player-header-btn .btn-text {
-    font-size: 14px;
+    font-size: 18px;
     letter-spacing: 0.3px;
 }
 
@@ -934,7 +934,7 @@ main.app-main {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 48px;
+    font-size: 62px;
     color: #ffffff;
     box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.15);
 }
@@ -946,13 +946,13 @@ main.app-main {
 }
 
 .amnis-card-title {
-    font-size: 26px;
+    font-size: 34px;
     font-weight: 700;
     color: #ffffff;
 }
 
 .amnis-card-desc {
-    font-size: 15px;
+    font-size: 20px;
     color: #d8b4fe;
     line-height: 1.4;
 }
@@ -974,7 +974,7 @@ main.app-main {
     border: 2px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
     color: var(--text-secondary);
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 700;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -1001,7 +1001,7 @@ main.app-main {
     padding: 2px 10px;
     background: rgba(0, 0, 0, 0.4);
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 800;
     color: #00f2fe;
 }
@@ -1075,7 +1075,7 @@ main.app-main {
 }
 
 .amnis-download-title {
-    font-size: 19px;
+    font-size: 25px;
     font-weight: 700;
     color: #ffffff;
     white-space: nowrap;
@@ -1087,7 +1087,7 @@ main.app-main {
 .amnis-download-badge {
     padding: 6px 14px;
     border-radius: 20px;
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 700;
     background: rgba(0, 242, 254, 0.2);
     color: var(--primary-cyan);
@@ -1105,7 +1105,7 @@ main.app-main {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 15px;
+    font-size: 20px;
     color: #cbd5e1;
 }
 
@@ -1120,7 +1120,7 @@ main.app-main {
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 8px;
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 600;
     color: #ffffff;
     cursor: pointer;
@@ -1224,7 +1224,7 @@ body.media-playing-mode #app-container {
     border: 1px solid rgba(239, 68, 68, 0.5);
     border-radius: 8px;
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 600;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -1301,7 +1301,7 @@ body.media-playing-mode #app-container {
 }
 
 .amnis-download-title {
-    font-size: 17px;
+    font-size: 22px;
     font-weight: 600;
     color: #ffffff;
     max-width: 65%;
@@ -1313,7 +1313,7 @@ body.media-playing-mode #app-container {
 .amnis-download-badge {
     padding: 4px 12px;
     border-radius: 20px;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 600;
     background: rgba(0, 242, 254, 0.15);
     color: var(--primary-cyan);
@@ -1324,7 +1324,7 @@ body.media-playing-mode #app-container {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-secondary);
 }
 
@@ -1349,7 +1349,7 @@ body.media-playing-mode #app-container {
     left: 5%;
     width: 90%;
     text-align: center;
-    font-size: 34px;
+    font-size: 44px;
     font-weight: 700;
     color: #ffffff;
     text-shadow: 0 2px 8px #000000, 0 0 12px #000000;
@@ -1397,7 +1397,7 @@ body.media-playing-mode #app-container {
 }
 
 .video-title-text {
-    font-size: 26px;
+    font-size: 34px;
     font-weight: 700;
     color: #ffffff;
     flex: 1 1 auto;
@@ -1445,7 +1445,7 @@ body.media-playing-mode #app-container {
 }
 
 .osd-time-text {
-    font-size: 20px;
+    font-size: 26px;
     font-weight: 700;
     font-family: Consolas, monospace;
     min-width: 90px;
@@ -1528,7 +1528,7 @@ body.media-playing-mode #app-container {
     color: #ffffff;
     padding: 4px 14px;
     border-radius: 20px;
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 700;
     box-shadow: 0 0 16px rgba(0, 242, 254, 0.55);
 }
@@ -1540,7 +1540,7 @@ body.media-playing-mode #app-container {
 }
 
 .osd-status-tag {
-    font-size: 16px;
+    font-size: 21px;
     color: var(--primary-cyan);
     font-weight: 600;
     text-transform: uppercase;
@@ -1558,7 +1558,7 @@ body.media-playing-mode #app-container {
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 10px;
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 600;
     color: #ffffff;
     cursor: pointer;
@@ -1627,7 +1627,7 @@ body.media-playing-mode #app-container {
 }
 
 .buffering-percent {
-    font-size: 40px;
+    font-size: 52px;
     font-weight: 800;
     color: #00f2fe;
     font-family: Consolas, monospace;
@@ -1636,7 +1636,7 @@ body.media-playing-mode #app-container {
 }
 
 .buffering-label {
-    font-size: 17px;
+    font-size: 22px;
     color: #ffffff;
     font-weight: 600;
 }
@@ -1649,7 +1649,7 @@ body.media-playing-mode #app-container {
     border: 1px solid rgba(123, 44, 191, 0.55);
     padding: 6px 18px;
     border-radius: 12px;
-    font-size: 14px;
+    font-size: 18px;
     color: #e0d4fc;
     font-weight: 600;
     margin-top: 4px;
@@ -1678,7 +1678,7 @@ body.media-playing-mode #app-container {
     align-items: center;
     gap: 12px;
     color: #ffffff;
-    font-size: 18px;
+    font-size: 23px;
     font-weight: 700;
     z-index: 1060;
     pointer-events: none;
@@ -1699,7 +1699,7 @@ body.media-playing-mode #app-container {
     align-items: center;
     gap: 12px;
     color: #ffffff;
-    font-size: 18px;
+    font-size: 23px;
     font-weight: 700;
     z-index: 1065;
     pointer-events: none;
@@ -1724,7 +1724,7 @@ body.media-playing-mode #app-container {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 700;
     color: #00f2fe;
     z-index: 1060;
@@ -1764,13 +1764,13 @@ body.media-playing-mode #app-container {
 }
 
 .dialog-title {
-    font-size: 26px;
+    font-size: 34px;
     font-weight: 700;
     color: #ffffff;
 }
 
 .dialog-body {
-    font-size: 16px;
+    font-size: 21px;
     color: var(--text-secondary);
     line-height: 1.5;
 }
@@ -1782,7 +1782,7 @@ body.media-playing-mode #app-container {
     border: 2px solid rgba(255, 255, 255, 0.15);
     border-radius: 12px;
     color: #ffffff;
-    font-size: 18px;
+    font-size: 23px;
     font-family: Consolas, monospace;
 }
 
@@ -1804,7 +1804,7 @@ body.media-playing-mode #app-container {
     background: var(--accent-gradient);
     border: none;
     border-radius: 12px;
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 700;
     color: #000000;
     cursor: pointer;
@@ -1816,7 +1816,7 @@ body.media-playing-mode #app-container {
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 600;
     color: #ffffff;
     cursor: pointer;
@@ -1848,7 +1848,7 @@ body.media-playing-mode #app-container {
     border: 1px solid var(--border-focus);
     border-radius: 12px;
     color: #ffffff;
-    font-size: 16px;
+    font-size: 21px;
     font-weight: 600;
     box-shadow: var(--glow-focus);
     animation: toastSlide 0.3s ease;
@@ -1863,7 +1863,7 @@ body.media-playing-mode #app-container {
    APP FONT SIZE SCALING ENGINE
    ========================================================================== */
 body.font-large {
-    font-size: 19px;
+    font-size: 25px;
 }
 body.font-large .nav-tab,
 body.font-large .file-name-text,
@@ -1871,16 +1871,16 @@ body.font-large .amnis-card-title,
 body.font-large .amnis-download-title,
 body.font-large .dialog-body,
 body.font-large .capacity-text {
-    font-size: 19px !important;
+    font-size: 25px !important;
 }
 body.font-large .panel-title,
 body.font-large .dialog-title,
 body.font-large .amnis-title {
-    font-size: 26px !important;
+    font-size: 34px !important;
 }
 
 body.font-xlarge {
-    font-size: 22px;
+    font-size: 29px;
 }
 body.font-xlarge .nav-tab,
 body.font-xlarge .file-name-text,
@@ -1888,12 +1888,12 @@ body.font-xlarge .amnis-card-title,
 body.font-xlarge .amnis-download-title,
 body.font-xlarge .dialog-body,
 body.font-xlarge .capacity-text {
-    font-size: 22px !important;
+    font-size: 29px !important;
 }
 body.font-xlarge .panel-title,
 body.font-xlarge .dialog-title,
 body.font-xlarge .amnis-title {
-    font-size: 30px !important;
+    font-size: 39px !important;
 }
 
 /* ==========================================================================
@@ -1913,7 +1913,7 @@ body.font-xlarge .amnis-title {
     border: 2px solid var(--border-subtle);
     border-radius: 12px;
     color: var(--text-secondary);
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 600;
     cursor: pointer;
     display: inline-flex;
@@ -1944,7 +1944,7 @@ body.font-xlarge .amnis-title {
     padding: 2px 8px;
     background: #ef4444;
     color: #ffffff;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 700;
     border-radius: 10px;
     box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
@@ -1986,12 +1986,12 @@ body.font-xlarge .amnis-title {
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    font-size: 16px;
+    font-size: 21px;
     color: var(--text-secondary);
 }
 
 .breadcrumb-icon {
-    font-size: 18px;
+    font-size: 23px;
 }
 
 .breadcrumb-crumb {
@@ -2000,7 +2000,7 @@ body.font-xlarge .amnis-title {
     border-radius: 8px;
     padding: 6px 14px;
     color: var(--text-secondary);
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 600;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -2061,7 +2061,7 @@ body.font-xlarge .amnis-title {
     border: 1px solid rgba(239, 68, 68, 0.45);
     border-radius: 8px;
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 600;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -2140,7 +2140,7 @@ body.font-xlarge .amnis-title {
 }
 
 .hero-badge {
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.8px;
     padding: 4px 10px;
@@ -2165,7 +2165,7 @@ body.font-xlarge .amnis-title {
 }
 
 .hero-title {
-    font-size: 36px;
+    font-size: 47px;
     font-weight: 800;
     color: #ffffff;
     line-height: 1.15;
@@ -2175,7 +2175,7 @@ body.font-xlarge .amnis-title {
 }
 
 .hero-desc {
-    font-size: 15px;
+    font-size: 20px;
     color: #cbd5e1;
     line-height: 1.5;
     margin: 0 0 20px 0;
@@ -2194,7 +2194,7 @@ body.font-xlarge .amnis-title {
     border: 2px solid transparent;
     border-radius: 12px;
     padding: 12px 26px;
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
@@ -2219,7 +2219,7 @@ body.font-xlarge .amnis-title {
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 12px;
     padding: 12px 22px;
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 600;
     cursor: pointer;
     display: inline-flex;
@@ -2247,11 +2247,11 @@ body.font-xlarge .amnis-title {
 }
 
 .section-icon {
-    font-size: 20px;
+    font-size: 26px;
 }
 
 .section-title {
-    font-size: 20px;
+    font-size: 26px;
     font-weight: 700;
     color: #ffffff;
     letter-spacing: -0.3px;
@@ -2324,7 +2324,7 @@ body.font-xlarge .amnis-title {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 24px;
+    font-size: 31px;
     flex-shrink: 0;
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
@@ -2335,14 +2335,14 @@ body.font-xlarge .amnis-title {
 }
 
 .tile-title {
-    font-size: 17px;
+    font-size: 22px;
     font-weight: 700;
     color: #ffffff;
     margin-bottom: 4px;
 }
 
 .tile-sub {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -2350,7 +2350,7 @@ body.font-xlarge .amnis-title {
 }
 
 .tile-badge {
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
     padding: 3px 8px;
@@ -2410,11 +2410,11 @@ body.font-xlarge .amnis-title {
 }
 
 .poster-icon {
-    font-size: 44px;
+    font-size: 57px;
 }
 
 .poster-play-icon {
-    font-size: 32px;
+    font-size: 42px;
     color: #ffffff;
     opacity: 0.85;
     transition: transform 0.2s ease, opacity 0.2s ease;
@@ -2430,7 +2430,7 @@ body.font-xlarge .amnis-title {
     position: absolute;
     top: 10px;
     left: 10px;
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
     padding: 3px 8px;
@@ -2444,7 +2444,7 @@ body.font-xlarge .amnis-title {
     position: absolute;
     top: 10px;
     right: 10px;
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 700;
     padding: 3px 7px;
     border-radius: 5px;
@@ -2477,7 +2477,7 @@ body.font-xlarge .amnis-title {
 }
 
 .poster-title {
-    font-size: 15px;
+    font-size: 20px;
     font-weight: 700;
     color: #ffffff;
     margin-bottom: 4px;
@@ -2487,7 +2487,7 @@ body.font-xlarge .amnis-title {
 }
 
 .poster-desc {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-muted);
     display: flex;
     align-items: center;
@@ -2530,11 +2530,11 @@ body.font-xlarge .amnis-title {
 }
 
 .widget-icon {
-    font-size: 18px;
+    font-size: 23px;
 }
 
 .widget-title {
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -2542,14 +2542,14 @@ body.font-xlarge .amnis-title {
 }
 
 .widget-main-stat {
-    font-size: 20px;
+    font-size: 26px;
     font-weight: 800;
     color: #ffffff;
     letter-spacing: -0.3px;
 }
 
 .widget-desc {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--text-muted);
     font-family: Consolas, monospace;
 }
@@ -2570,7 +2570,7 @@ body.font-xlarge .amnis-title {
 }
 
 .widget-meta {
-    font-size: 12px;
+    font-size: 16px;
     color: var(--text-muted);
 }
 
@@ -2582,7 +2582,7 @@ body.font-xlarge .amnis-title {
 }
 
 .widget-pill {
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 600;
     padding: 3px 8px;
     border-radius: 6px;

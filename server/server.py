@@ -2541,6 +2541,7 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             if os.path.exists(sender_file):
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
                 with open(sender_file, 'rb') as f:
                     content = f.read()
                 self.send_header('Content-Length', str(len(content)))
@@ -2557,6 +2558,7 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8')
                 self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+                self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
                 with open(dash_file, 'rb') as f:
                     content = f.read()
                 self.send_header('Content-Length', str(len(content)))
@@ -2566,30 +2568,113 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(404, 'dashboard.html not found')
             return
 
-        # 2.2. Direct Android App Installer (.apk download)
-        elif norm_path in ('/LinkPlay.apk', '/TVFileHub.apk', '/linkplay.apk', '/tvfilehub.apk', '/app.apk', '/LinkPlayAuto.apk', '/linkplayauto.apk') or norm_path.lower().endswith('.apk'):
+        # 2.2. Direct App Installer (.apk / .wgt package downloads)
+        elif norm_path in ('/api/packages',):
+            root_dir = os.path.dirname(BASE_DIR)
+            pkg_defs = [
+                {
+                    'id': 'android_tv',
+                    'name': 'Android TV',
+                    'subtitle': 'Google TV / Android TV Box / RPi4',
+                    'filename': 'LinkPlay-AndroidTV.apk',
+                    'downloadUrl': '/LinkPlayTV.apk',
+                    'candidates': [
+                        os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'debug', 'tv-debug.apk'),
+                        os.path.join(PUBLIC_DIR, 'LinkPlayTV.apk'),
+                    ],
+                },
+                {
+                    'id': 'android_phone',
+                    'name': 'Android Phone',
+                    'subtitle': 'Mobile App + Companion Sender',
+                    'filename': 'LinkPlay-Phone.apk',
+                    'downloadUrl': '/LinkPlay.apk',
+                    'candidates': [
+                        os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
+                        os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'debug', 'phone-debug.apk'),
+                    ],
+                },
+                {
+                    'id': 'samsung_tv',
+                    'name': 'Samsung TV',
+                    'subtitle': 'Tizen OS Package (.wgt)',
+                    'filename': 'LinkPlay-SamsungTV.wgt',
+                    'downloadUrl': '/TVFileHub.wgt',
+                    'candidates': [
+                        os.path.join(root_dir, 'build', 'TVFileHub.wgt'),
+                        os.path.join(PUBLIC_DIR, 'TVFileHub.wgt'),
+                    ],
+                },
+            ]
+            pkgs = []
+            for p in pkg_defs:
+                found = next((c for c in p['candidates'] if os.path.exists(c) and os.path.isfile(c)), None)
+                sz = os.path.getsize(found) if found else 0
+                pkgs.append({
+                    'id': p['id'],
+                    'name': p['name'],
+                    'subtitle': p['subtitle'],
+                    'filename': p['filename'],
+                    'downloadUrl': p['downloadUrl'],
+                    'available': bool(found),
+                    'sizeBytes': sz,
+                    'sizeFormatted': f"{sz / (1024 * 1024):.1f} MB" if sz > 0 else "Unavailable",
+                })
+            payload = json.dumps({'packages': pkgs}).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(payload)))
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
+        elif norm_path in ('/LinkPlay.apk', '/TVFileHub.apk', '/linkplay.apk', '/tvfilehub.apk', '/app.apk', '/LinkPlayAuto.apk', '/linkplayauto.apk', '/LinkPlayTV.apk', '/linkplaytv.apk', '/TVFileHub.wgt', '/tvfilehub.wgt', '/LinkPlay.wgt', '/linkplay.wgt') or norm_path.lower().endswith('.apk') or norm_path.lower().endswith('.wgt'):
             apk_filename = os.path.basename(norm_path)
+            lower_name = apk_filename.lower()
+            root_dir = os.path.dirname(BASE_DIR)
             cands = [
                 os.path.join(PUBLIC_DIR, apk_filename),
                 os.path.join(BASE_DIR, apk_filename),
             ]
-            if 'auto' in apk_filename.lower():
+            if lower_name.endswith('.wgt'):
+                cands.extend([
+                    os.path.join(root_dir, 'build', 'TVFileHub.wgt'),
+                    os.path.join(PUBLIC_DIR, 'TVFileHub.wgt'),
+                    os.path.join(BASE_DIR, 'TVFileHub.wgt'),
+                ])
+                mime_type = 'application/octet-stream'
+                out_override = 'LinkPlay-SamsungTV.wgt'
+            elif 'tv' in lower_name and 'tvfilehub' not in lower_name:
+                cands.extend([
+                    os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'debug', 'tv-debug.apk'),
+                    os.path.join(PUBLIC_DIR, 'LinkPlayTV.apk'),
+                ])
+                mime_type = 'application/vnd.android.package-archive'
+                out_override = 'LinkPlay-AndroidTV.apk'
+            elif 'auto' in lower_name:
                 cands.append(os.path.join(PUBLIC_DIR, 'LinkPlayAuto.apk'))
                 cands.append(os.path.join(BASE_DIR, 'LinkPlayAuto.apk'))
+                mime_type = 'application/vnd.android.package-archive'
+                out_override = None
             else:
                 cands.extend([
                     os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
+                    os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'debug', 'phone-debug.apk'),
                     os.path.join(PUBLIC_DIR, 'TVFileHub.apk'),
                     os.path.join(BASE_DIR, 'LinkPlay.apk'),
                     os.path.join(BASE_DIR, 'TVFileHub.apk'),
                     os.path.join(PUBLIC_DIR, 'app.apk')
                 ])
+                mime_type = 'application/vnd.android.package-archive'
+                out_override = None
             found_apk = next((c for c in cands if os.path.exists(c) and os.path.isfile(c)), None)
             if found_apk:
                 file_size = os.path.getsize(found_apk)
-                out_name = os.path.basename(found_apk)
+                out_name = out_override or os.path.basename(found_apk)
                 self.send_response(200)
-                self.send_header('Content-Type', 'application/vnd.android.package-archive')
+                self.send_header('Content-Type', mime_type)
                 self.send_header('Content-Disposition', f'attachment; filename="{out_name}"')
                 self.send_header('Content-Length', str(file_size))
                 self.send_header('Cache-Control', 'no-cache')
@@ -3032,10 +3117,10 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(TORRENT_MANAGER.get_stats(file_query)).encode('utf-8'))
             return
 
-        elif path == '/torrent_files':
+        elif path in ('/torrent_files', '/api/torrent_files'):
             import urllib.parse
             qs = urllib.parse.parse_qs(self.path.split('?')[1] if '?' in self.path else '')
-            query = qs.get('file', [''])[0]
+            query = qs.get('file', qs.get('torrent', ['']))[0]
             t_path = find_torrent_file(query)
             if not t_path and query:
                 cand = os.path.join(UPLOADS_DIR, query)

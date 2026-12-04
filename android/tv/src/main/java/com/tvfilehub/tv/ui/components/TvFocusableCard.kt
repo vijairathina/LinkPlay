@@ -35,7 +35,6 @@ fun TvFocusableCard(
         modifier = modifier
             .scale(scale)
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(

@@ -16,7 +16,7 @@ window.VideoPlayer = (function() {
     let rpiAvailableMovies = [];
     let rpiDownloadingItems = [];
     let activeSubtab = 'available';
-    let availableSortOrder = 'recent'; // 'recent' or 'az'
+    let availableSortOrder = 'az'; // 'recent' or 'az' (default A-Z)
 
     try {
         currentTheme = localStorage.getItem('tvhub_theme') || 'night';
@@ -27,6 +27,7 @@ window.VideoPlayer = (function() {
         setupCardEvents();
         setupDialogEvents();
         loadSavedDownloads();
+        loadCachedServerData();
         fetchRPiDownloads();
         startStatsPolling();
         applyTheme(currentTheme);
@@ -238,6 +239,44 @@ window.VideoPlayer = (function() {
         return existing;
     }
 
+    function applyServerDownloadsData(data) {
+        if (!data) return;
+
+        // 1. Available Movies
+        rpiAvailableMovies = Array.isArray(data.available_movies) ? data.available_movies : [];
+        renderAvailableMoviesList(rpiAvailableMovies);
+
+        // 2. Active & Queued Downloads
+        rpiDownloadingItems = Array.isArray(data.currently_downloading) ? data.currently_downloading : [];
+        renderRPiDownloadsList(rpiDownloadingItems);
+
+        // 3. Update badges & stats
+        const availBadge = document.getElementById('badge-available-count');
+        if (availBadge) availBadge.textContent = rpiAvailableMovies.length;
+
+        const dlBadge = document.getElementById('badge-downloads-count');
+        if (dlBadge) dlBadge.textContent = rpiDownloadingItems.length;
+
+        const availStats = document.getElementById('player-available-stats');
+        if (availStats) {
+            availStats.textContent = `${rpiAvailableMovies.length} movie${rpiAvailableMovies.length === 1 ? '' : 's'} ready to stream`;
+        }
+
+        const dlStats = document.getElementById('player-downloads-stats');
+        if (dlStats) {
+            dlStats.textContent = `${rpiDownloadingItems.length} active stream${rpiDownloadingItems.length === 1 ? '' : 's'}`;
+        }
+    }
+
+    function loadCachedServerData() {
+        try {
+            const raw = localStorage.getItem('linkplay_tizen_server_cache_v1');
+            if (!raw) return;
+            const cached = JSON.parse(raw);
+            if (cached) applyServerDownloadsData(cached);
+        } catch (e) {}
+    }
+
     function fetchRPiDownloads() {
         const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
         fetch(`${srvUrl}/api/downloads`)
@@ -253,30 +292,15 @@ window.VideoPlayer = (function() {
                     statusEl.textContent = `Server: ${modeText} • ${seedText}`;
                 }
 
-                // 1. Available Movies
-                rpiAvailableMovies = Array.isArray(data.available_movies) ? data.available_movies : [];
-                renderAvailableMoviesList(rpiAvailableMovies);
+                try {
+                    localStorage.setItem('linkplay_tizen_server_cache_v1', JSON.stringify({
+                        available_movies: Array.isArray(data.available_movies) ? data.available_movies : [],
+                        currently_downloading: Array.isArray(data.currently_downloading) ? data.currently_downloading : [],
+                        updatedAt: Date.now()
+                    }));
+                } catch (e) {}
 
-                // 2. Active & Queued Downloads
-                rpiDownloadingItems = Array.isArray(data.currently_downloading) ? data.currently_downloading : [];
-                renderRPiDownloadsList(rpiDownloadingItems);
-
-                // 3. Update badges & stats
-                const availBadge = document.getElementById('badge-available-count');
-                if (availBadge) availBadge.textContent = rpiAvailableMovies.length;
-
-                const dlBadge = document.getElementById('badge-downloads-count');
-                if (dlBadge) dlBadge.textContent = rpiDownloadingItems.length;
-
-                const availStats = document.getElementById('player-available-stats');
-                if (availStats) {
-                    availStats.textContent = `${rpiAvailableMovies.length} movie${rpiAvailableMovies.length === 1 ? '' : 's'} ready to stream`;
-                }
-
-                const dlStats = document.getElementById('player-downloads-stats');
-                if (dlStats) {
-                    dlStats.textContent = `${rpiDownloadingItems.length} active stream${rpiDownloadingItems.length === 1 ? '' : 's'}`;
-                }
+                applyServerDownloadsData(data);
             })
             .catch(err => {
                 console.warn('[VideoPlayer] fetchRPiDownloads error:', err);
@@ -288,21 +312,33 @@ window.VideoPlayer = (function() {
         renderRPiDownloadsList(rpiDownloadingItems);
     }
 
+    function getSortedAvailableMovies(movies) {
+        const list = (movies || rpiAvailableMovies || []).filter(m => {
+            return !m.is_downloading && m.completed !== false && (m.progress === undefined || m.progress >= 100);
+        });
+        if (availableSortOrder === 'az') {
+            list.sort((a, b) => {
+                const titleA = (a.clean_title || a.cleanTitle || cleanTorrentTitle(a.name) || '').toLowerCase();
+                const titleB = (b.clean_title || b.cleanTitle || cleanTorrentTitle(b.name) || '').toLowerCase();
+                return titleA.localeCompare(titleB);
+            });
+        }
+        return list;
+    }
+
     function renderAvailableMoviesList(movies) {
         const listEl = document.getElementById('player-available-list');
         if (!listEl) return;
 
-        // Filter out any active or incomplete background downloads
-        let displayMovies = (movies || []).filter(m => {
-            return !m.is_downloading && m.completed !== false && (m.progress === undefined || m.progress >= 100);
-        });
+        // Filter out any active or incomplete background downloads and apply active sort order
+        const displayMovies = getSortedAvailableMovies(movies);
 
         if (displayMovies.length === 0) {
             listEl.innerHTML = `
                 <div class="empty-state" style="padding: 40px 16px; text-align: center;">
-                    <div style="font-size: 46px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(16,185,129,0.4));">🎬</div>
-                    <div style="font-size: 22px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">No Completed Movies on Server</div>
-                    <div style="font-size: 15px; color: var(--text-muted); max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                    <div style="font-size: 60px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(16,185,129,0.4));">🎬</div>
+                    <div style="font-size: 29px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">No Completed Movies on Server</div>
+                    <div style="font-size: 20px; color: var(--text-muted); max-width: 600px; margin: 0 auto; line-height: 1.6;">
                         When background downloads finish on the Server, they will appear here ready for direct AVPlay streaming.
                     </div>
                 </div>
@@ -311,14 +347,6 @@ window.VideoPlayer = (function() {
         }
 
         const focusedId = document.activeElement ? document.activeElement.id : null;
-
-        if (availableSortOrder === 'az') {
-            displayMovies.sort((a, b) => {
-                const titleA = (a.clean_title || a.cleanTitle || cleanTorrentTitle(a.name) || '').toLowerCase();
-                const titleB = (b.clean_title || b.cleanTitle || cleanTorrentTitle(b.name) || '').toLowerCase();
-                return titleA.localeCompare(titleB);
-            });
-        }
 
         listEl.innerHTML = '';
         displayMovies.forEach((movie, idx) => {
@@ -350,7 +378,7 @@ window.VideoPlayer = (function() {
                             border: none;
                             border-radius: 8px;
                             padding: 6px 18px;
-                            font-size: 14px;
+                            font-size: 18px;
                             font-weight: 700;
                             cursor: pointer;
                         ">▶ Play Movie</button>
@@ -447,9 +475,9 @@ window.VideoPlayer = (function() {
         if (allItems.length === 0) {
             listEl.innerHTML = `
                 <div class="empty-state" id="player-downloads-empty" style="padding: 40px 16px; text-align: center;">
-                    <div style="font-size: 46px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(0,242,254,0.4));">⚡</div>
-                    <div style="font-size: 22px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">No Active Background Downloads</div>
-                    <div style="font-size: 15px; color: var(--text-muted); max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                    <div style="font-size: 60px; margin-bottom: 12px; filter: drop-shadow(0 0 16px rgba(0,242,254,0.4));">⚡</div>
+                    <div style="font-size: 29px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">No Active Background Downloads</div>
+                    <div style="font-size: 20px; color: var(--text-muted); max-width: 600px; margin: 0 auto; line-height: 1.6;">
                         Server is in Idle Mode. Send a .torrent from phone, or click <strong>Stream URL / Magnet</strong> above to begin downloading.
                     </div>
                 </div>
@@ -498,7 +526,7 @@ window.VideoPlayer = (function() {
                             border: none;
                             border-radius: 8px;
                             padding: 6px 16px;
-                            font-size: 13px;
+                            font-size: 17px;
                             font-weight: 700;
                             cursor: pointer;
                         ">${item.stream_url ? '▶ Play Stream' : '⚡ Prioritize &amp; Stream'}</button>
@@ -525,10 +553,18 @@ window.VideoPlayer = (function() {
                 isUserInitiatedPlay = true;
                 pendingPlayTarget = title;
                 if (window.FileReceiver && window.FileReceiver.showToast) {
-                    window.FileReceiver.showToast(`Connecting stream for: ${title}...`);
+                    window.FileReceiver.showToast(`Starting stream for: ${title}...`);
                 }
 
-                if (item.stream_url && !item.stream_url.toLowerCase().endsWith('.torrent')) {
+                const hasSpecificActiveStream = Boolean(
+                    item.is_active_stream &&
+                    item.stream_url &&
+                    !item.stream_url.toLowerCase().endsWith('.torrent') &&
+                    !item.stream_url.endsWith(':8889') &&
+                    !item.stream_url.endsWith(':8889/')
+                );
+
+                if (hasSpecificActiveStream && !(item.episodes && item.episodes.length > 1)) {
                     isUserInitiatedPlay = false;
                     pendingPlayTarget = null;
                     window.Player.openMedia(item.stream_url, title);
@@ -536,14 +572,23 @@ window.VideoPlayer = (function() {
                 }
 
                 const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
-                fetch(`${srvUrl}/start_torrent?file=${encodeURIComponent(item.name)}`)
+                fetch(`${srvUrl}/api/prioritize?file=${encodeURIComponent(item.name)}`)
                     .then(res => res.json())
                     .then(data => {
-                        const finalUrl = (data && data.streamUrl) ? data.streamUrl : null;
+                        if (item.episodes && item.episodes.length > 1) {
+                            isUserInitiatedPlay = false;
+                            pendingPlayTarget = null;
+                            setTimeout(() => openEpisodesDialog(item), 500);
+                            return;
+                        }
+                        let finalUrl = (data && data.streamUrl) ? data.streamUrl : null;
+                        if (finalUrl && (finalUrl.endsWith(':8889') || finalUrl.endsWith(':8889/'))) {
+                            finalUrl = finalUrl.replace(/\/?$/, '/0');
+                        }
                         if (finalUrl && !finalUrl.toLowerCase().endsWith('.torrent')) {
                             isUserInitiatedPlay = false;
                             pendingPlayTarget = null;
-                            window.Player.openMedia(finalUrl, title);
+                            setTimeout(() => window.Player.openMedia(finalUrl, title), 1200);
                         } else {
                             if (window.FileReceiver && window.FileReceiver.showToast) {
                                 window.FileReceiver.showToast('Prioritized! Waiting for stream buffer...');
@@ -1155,8 +1200,8 @@ window.VideoPlayer = (function() {
 
                 epCard.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:4px; max-width:70%;">
-                        <span style="font-weight:700; font-size:16px; color:#fff;">🎬 Episode ${idx + 1}: ${ep.name}</span>
-                        <span style="font-size:13px; color:var(--text-muted);">Size: ${ep.sizeStr || window.TVFilesystem.formatBytes(ep.length)}</span>
+                        <span style="font-weight:700; font-size:21px; color:#fff;">🎬 Episode ${idx + 1}: ${ep.name}</span>
+                        <span style="font-size:17px; color:var(--text-muted);">Size: ${ep.sizeStr || window.TVFilesystem.formatBytes(ep.length)}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px;">
                         ${statusBadge}
@@ -1166,7 +1211,7 @@ window.VideoPlayer = (function() {
                             border: none;
                             border-radius: 8px;
                             padding: 8px 16px;
-                            font-size: 14px;
+                            font-size: 18px;
                             font-weight: 700;
                             pointer-events: none;
                         ">▶️ Play</button>
@@ -1214,7 +1259,9 @@ window.VideoPlayer = (function() {
         pendingPlayTarget = ep.name;
         currentlyPlayingSeriesItem = item;
         currentlyPlayingEpisode = ep;
-        window.FileReceiver.showToast(`Loading: ${ep.name}...`);
+        if (window.FileReceiver && window.FileReceiver.showToast) {
+            window.FileReceiver.showToast(`⚡ Buffering Episode: ${ep.name}...`);
+        }
 
         if (ep.isDownloaded && ep.streamUrl) {
             isUserInitiatedPlay = false;
@@ -1225,21 +1272,30 @@ window.VideoPlayer = (function() {
 
         const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
         const streamBase = window.getTorrentStreamBaseUrl ? window.getTorrentStreamBaseUrl() : 'http://192.168.0.14:8889';
+        const torrentKey = item.name || item.cleanTitle || ep.name;
 
-        fetch(`${srvUrl}/start_torrent?file=${encodeURIComponent(item.name)}&fileIdx=${ep.index}&episode=${encodeURIComponent(ep.name)}`)
+        fetch(`${srvUrl}/start_torrent?file=${encodeURIComponent(torrentKey)}&fileIdx=${ep.index}&episode=${encodeURIComponent(ep.name)}`)
             .then(res => res.json())
             .then(data => {
-                const finalUrl = (data && data.streamUrl) ? data.streamUrl : `${streamBase}/${ep.index}`;
-                isUserInitiatedPlay = false;
-                pendingPlayTarget = null;
-                window.Player.openMedia(finalUrl, ep.name);
+                let finalUrl = (data && data.streamUrl) ? data.streamUrl : `${streamBase}/${ep.index}`;
+                if (finalUrl.endsWith(':8889') || finalUrl.endsWith(':8889/')) {
+                    finalUrl = finalUrl.replace(/\/?$/, `/${ep.index}`);
+                }
+                const delayMs = (data && data.isDownloaded) ? 0 : 1400;
+                setTimeout(() => {
+                    isUserInitiatedPlay = false;
+                    pendingPlayTarget = null;
+                    window.Player.openMedia(finalUrl, ep.name);
+                }, delayMs);
             })
             .catch(err => {
                 console.warn('[VideoPlayer] start_torrent episode error:', err);
                 const fallbackUrl = `${streamBase}/${ep.index}`;
-                isUserInitiatedPlay = false;
-                pendingPlayTarget = null;
-                window.Player.openMedia(fallbackUrl, ep.name);
+                setTimeout(() => {
+                    isUserInitiatedPlay = false;
+                    pendingPlayTarget = null;
+                    window.Player.openMedia(fallbackUrl, ep.name);
+                }, 1400);
             });
     }
 
@@ -1285,21 +1341,22 @@ window.VideoPlayer = (function() {
             }
         }
 
-        // 2. Otherwise, check available movies list:
-        if (rpiAvailableMovies && rpiAvailableMovies.length > 0) {
+        // 2. Otherwise, check available movies list in current sort order (default A-Z):
+        const orderedMovies = getSortedAvailableMovies();
+        if (orderedMovies.length > 0) {
             const curTitle = (window.Player.getCurrentTitle() || '').toLowerCase();
             let idx = -1;
             if (currentlyPlayingMovie) {
-                idx = rpiAvailableMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
+                idx = orderedMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
             }
             if (idx === -1) {
-                idx = rpiAvailableMovies.findIndex(m => {
+                idx = orderedMovies.findIndex(m => {
                     const mTitle = (m.clean_title || m.cleanTitle || m.name || '').toLowerCase();
                     return curTitle && (curTitle.includes(mTitle) || mTitle.includes(curTitle));
                 });
             }
-            if (idx !== -1 && idx + 1 < rpiAvailableMovies.length) {
-                const nextMovie = rpiAvailableMovies[idx + 1];
+            if (idx !== -1 && idx + 1 < orderedMovies.length) {
+                const nextMovie = orderedMovies[idx + 1];
                 currentlyPlayingMovie = nextMovie;
                 currentlyPlayingSeriesItem = null;
                 currentlyPlayingEpisode = null;
@@ -1309,8 +1366,8 @@ window.VideoPlayer = (function() {
                 }
                 window.Player.openMedia(nextMovie.stream_url, title);
                 return true;
-            } else if (idx === -1 && rpiAvailableMovies.length > 0) {
-                const nextMovie = rpiAvailableMovies[0];
+            } else if (idx === -1 && orderedMovies.length > 0) {
+                const nextMovie = orderedMovies[0];
                 currentlyPlayingMovie = nextMovie;
                 const title = nextMovie.clean_title || nextMovie.cleanTitle || nextMovie.name;
                 window.Player.openMedia(nextMovie.stream_url, title);
@@ -1336,21 +1393,22 @@ window.VideoPlayer = (function() {
             }
         }
 
-        // 2. Otherwise, check available movies list:
-        if (rpiAvailableMovies && rpiAvailableMovies.length > 0) {
+        // 2. Otherwise, check available movies list in current sort order (default A-Z):
+        const orderedMovies = getSortedAvailableMovies();
+        if (orderedMovies.length > 0) {
             const curTitle = (window.Player.getCurrentTitle() || '').toLowerCase();
             let idx = -1;
             if (currentlyPlayingMovie) {
-                idx = rpiAvailableMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
+                idx = orderedMovies.findIndex(m => m === currentlyPlayingMovie || m.name === currentlyPlayingMovie.name);
             }
             if (idx === -1) {
-                idx = rpiAvailableMovies.findIndex(m => {
+                idx = orderedMovies.findIndex(m => {
                     const mTitle = (m.clean_title || m.cleanTitle || m.name || '').toLowerCase();
                     return curTitle && (curTitle.includes(mTitle) || mTitle.includes(curTitle));
                 });
             }
             if (idx > 0) {
-                const prevMovie = rpiAvailableMovies[idx - 1];
+                const prevMovie = orderedMovies[idx - 1];
                 currentlyPlayingMovie = prevMovie;
                 currentlyPlayingSeriesItem = null;
                 currentlyPlayingEpisode = null;

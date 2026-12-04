@@ -49,22 +49,21 @@ window.HomeLauncher = (function() {
         const heroSecondaryBtn = document.getElementById('hero-btn-secondary');
 
         if (heroPlayBtn) {
-            heroPlayBtn.addEventListener('click', () => {
-                if (currentSpotlightItem) {
-                    launchSpotlightMedia(false);
-                } else if (window.App) {
-                    window.App.switchView('player', true);
-                }
-            });
+            heroPlayBtn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                playSpotlight(false);
+            };
         }
         if (heroSecondaryBtn) {
-            heroSecondaryBtn.addEventListener('click', () => {
-                if (currentSpotlightItem) {
-                    launchSpotlightMedia(true); // Restart from beginning
+            heroSecondaryBtn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                if (!currentSpotlightItem) determineAndRenderSpotlight();
+                if (currentSpotlightItem && currentSpotlightItem.resumeSec > 8) {
+                    playSpotlight(true); // Play from Start
                 } else if (window.App) {
                     window.App.switchView('player', true);
                 }
-            });
+            };
         }
     }
 
@@ -124,6 +123,37 @@ window.HomeLauncher = (function() {
             }
         } catch (e) {}
 
+        let cachedServerMovies = [];
+        try {
+            const srvRaw = localStorage.getItem('linkplay_tizen_server_cache_v1');
+            if (srvRaw) {
+                const srvParsed = JSON.parse(srvRaw);
+                if (srvParsed && Array.isArray(srvParsed.available_movies)) {
+                    cachedServerMovies = srvParsed.available_movies.map(m => ({
+                        name: m.name,
+                        cleanTitle: m.clean_title || cleanTitle(m.name),
+                        size: m.size || 0,
+                        sizeFormatted: m.size_formatted || '',
+                        isUsb: false,
+                        isTorrent: false,
+                        isVideo: true,
+                        streamUrl: m.stream_url
+                    }));
+                }
+            }
+        } catch (e) {}
+
+        // Render immediately from localStorage at startup so Continue Watch & Hero appear with 0ms delay!
+        cachedHistory = [...cachedServerMovies];
+        savedHistory.filter(h => h.isUsb || (h.streamUrl && h.streamUrl.length > 5) || h.name || h.filename).forEach(item => {
+            const key = (item.name || item.filename || '').toLowerCase();
+            if (key && !cachedHistory.some(c => (c.name || '').toLowerCase() === key)) {
+                cachedHistory.push(item);
+            }
+        });
+        determineAndRenderSpotlight();
+        renderContinueWatching();
+
         const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
 
         // Fetch completed movies from Server hub
@@ -133,6 +163,14 @@ window.HomeLauncher = (function() {
                 isFetching = false;
                 const availableMovies = (data && Array.isArray(data.available_movies)) ? data.available_movies : [];
                 const downloadingItems = (data && Array.isArray(data.currently_downloading)) ? data.currently_downloading : [];
+
+                try {
+                    localStorage.setItem('linkplay_tizen_server_cache_v1', JSON.stringify({
+                        available_movies: availableMovies,
+                        currently_downloading: downloadingItems,
+                        updatedAt: Date.now()
+                    }));
+                } catch (e) {}
 
                 const validatedMovies = availableMovies.map(m => ({
                     name: m.name,
@@ -188,19 +226,27 @@ window.HomeLauncher = (function() {
     }
 
     function resolveStreamUrl(item, fallbackName) {
-        if (item && item.streamUrl && (item.streamUrl.startsWith('http://') || item.streamUrl.startsWith('https://'))) {
-            return item.streamUrl;
+        const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
+        const name = (item && (item.name || item.title)) || fallbackName;
+        const matching = name ? findMatchingHistoryItem(name) : null;
+
+        // 1. Prefer fresh live streamUrl from server catalog if matched
+        if (matching && matching.streamUrl && (matching.streamUrl.startsWith('http://') || matching.streamUrl.startsWith('https://'))) {
+            return matching.streamUrl;
+        }
+        // 2. Otherwise use item's saved streamUrl
+        if (item && item.streamUrl) {
+            if (item.streamUrl.startsWith('http://') || item.streamUrl.startsWith('https://') || item.streamUrl.startsWith('file://')) {
+                return item.streamUrl;
+            }
+            if (item.streamUrl.startsWith('/')) {
+                return `${srvUrl}${item.streamUrl}`;
+            }
         }
         if (item && item.path) return item.path;
 
-        const name = (item && item.name) || fallbackName;
         if (name) {
-            const matching = findMatchingHistoryItem(name);
-            if (matching && matching.streamUrl && matching.streamUrl.startsWith('http')) {
-                return matching.streamUrl;
-            }
             const rawFilename = matching ? matching.name : name;
-            const srvUrl = window.getServerBaseUrl ? window.getServerBaseUrl() : 'http://192.168.0.14:8080';
             return `${srvUrl}/files/${encodeURIComponent(rawFilename)}`;
         }
         return '';
@@ -379,40 +425,64 @@ window.HomeLauncher = (function() {
         }
     }
 
+    function playSpotlight(restartFromBeginning = false) {
+        if (!currentSpotlightItem) determineAndRenderSpotlight();
+        if (currentSpotlightItem) {
+            launchSpotlightMedia(restartFromBeginning);
+        } else if (window.App) {
+            window.App.switchView('player', true);
+        }
+    }
+
     function launchSpotlightMedia(restartFromBeginning = false) {
-        if (!currentSpotlightItem) {
-            if (window.App) window.App.switchView('player', true);
-            return;
-        }
-
-        const item = currentSpotlightItem;
-        const name = item.name;
-        let streamUrl = resolveStreamUrl(item, name);
-        if (!streamUrl) {
-            streamUrl = item.streamUrl || item.path;
-        }
-
-        const isTorrent = (name || '').toLowerCase().endsWith('.torrent');
-
-        if (window.FileReceiver && window.FileReceiver.showToast) {
-            const actionText = restartFromBeginning ? 'Restarting' : (item.resumeSec > 8 ? 'Continuing' : 'Playing');
-            window.FileReceiver.showToast(`${actionText} ${cleanTitle(name)}...`);
-        }
-
-        if (isTorrent) {
-            if (window.App) window.App.switchView('player');
-            const playerModule = window.VideoPlayer || window.Amnis;
-            if (playerModule) {
-                playerModule.registerTorrentDownload(name, item.size, streamUrl);
-                playerModule.startTorrentStream(name, item.size, streamUrl);
+        try {
+            if (!currentSpotlightItem) {
+                if (window.App) window.App.switchView('player', true);
+                return;
             }
-        } else {
-            if (window.Player && window.Player.openMedia) {
+
+            const item = currentSpotlightItem;
+            const name = item.name || item.cleanTitle || 'Video Stream';
+            let streamUrl = resolveStreamUrl(item, name);
+            if (!streamUrl) {
+                streamUrl = item.streamUrl || item.path || '';
+            }
+
+            if (!streamUrl) {
+                if (window.FileReceiver && window.FileReceiver.showToast) {
+                    window.FileReceiver.showToast('Stream not found — opening Video Player');
+                }
+                if (window.App) window.App.switchView('player', true);
+                return;
+            }
+
+            const isDirectStream = !streamUrl.toLowerCase().endsWith('.torrent');
+            const isTorrent = !isDirectStream && (name || '').toLowerCase().endsWith('.torrent');
+
+            if (window.FileReceiver && window.FileReceiver.showToast) {
+                const actionText = restartFromBeginning ? 'Restarting' : (item.resumeSec > 8 ? 'Continuing' : 'Playing');
+                window.FileReceiver.showToast(`${actionText} ${cleanTitle(name)}...`);
+            }
+
+            if (isTorrent) {
+                if (window.App) window.App.switchView('player');
+                const playerModule = window.VideoPlayer || window.Amnis;
+                if (playerModule) {
+                    playerModule.registerTorrentDownload(name, item.size, streamUrl);
+                    playerModule.startTorrentStream(name, item.size, streamUrl);
+                }
+            } else if (window.Player && window.Player.openMedia) {
                 window.Player.openMedia(streamUrl, name, item.subtitleUrl, {
-                    restartFromBeginning: restartFromBeginning
+                    restartFromBeginning: restartFromBeginning,
+                    resumeTime: item.resumeSec || 0
                 });
             } else if (window.App) {
-                window.App.switchView('player');
+                window.App.switchView('player', true);
+            }
+        } catch (err) {
+            console.error('[HomeLauncher] launchSpotlightMedia error:', err);
+            if (window.FileReceiver && window.FileReceiver.showToast) {
+                window.FileReceiver.showToast(`Playback error: ${err.message || err}`);
             }
         }
     }
@@ -651,6 +721,7 @@ window.HomeLauncher = (function() {
     return {
         init: init,
         refresh: refresh,
+        playSpotlight: playSpotlight,
         determineAndRenderSpotlight: determineAndRenderSpotlight
     };
 })();

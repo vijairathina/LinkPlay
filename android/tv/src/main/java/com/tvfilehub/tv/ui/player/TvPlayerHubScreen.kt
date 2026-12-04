@@ -3,10 +3,13 @@ package com.tvfilehub.tv.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,26 +17,35 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.tvfilehub.core.common.AppResult
 import com.tvfilehub.core.models.DownloadItem
 import com.tvfilehub.core.models.StorageSource
+import com.tvfilehub.core.models.TorrentEpisode
+import com.tvfilehub.tv.TvApp
 import com.tvfilehub.tv.ui.components.TvFocusableCard
 import com.tvfilehub.tv.ui.components.TvSortOrder
 import com.tvfilehub.tv.ui.components.TvSortPill
+import com.tvfilehub.tv.ui.components.TvVideoThumbnail
 import com.tvfilehub.tv.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun TvPlayerHubScreen(
     availableMovies: List<DownloadItem>,
     currentlyDownloading: List<DownloadItem>,
     onPlayMovie: (streamUrl: String, title: String) -> Unit,
+    onPlayEpisode: (item: DownloadItem, episode: TorrentEpisode) -> Unit = { _, _ -> },
     onPrioritize: (String) -> Unit,
     onSetLowPriority: (String) -> Unit,
     onSetNormalPriority: (String) -> Unit,
@@ -44,11 +56,33 @@ fun TvPlayerHubScreen(
     onOpenSettingsDialog: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("tvfilehub_tv_prefs", Context.MODE_PRIVATE) }
     var selectedSubtab by remember { mutableStateOf(0) } // 0: Available, 1: Downloads
+    var activeEpisodeItem by remember { mutableStateOf<DownloadItem?>(null) }
+    var episodeList by remember { mutableStateOf<List<TorrentEpisode>>(emptyList()) }
+    var isLoadingEpisodes by remember { mutableStateOf(false) }
+
+    fun openEpisodes(item: DownloadItem) {
+        activeEpisodeItem = item
+        if (item.episodes.isNotEmpty()) {
+            episodeList = item.episodes
+            isLoadingEpisodes = false
+        } else {
+            episodeList = emptyList()
+            isLoadingEpisodes = true
+            scope.launch {
+                val res = TvApp.instance.torrentRepository.getTorrentFiles(item.name)
+                if (res is AppResult.Success) {
+                    episodeList = res.data.episodes
+                }
+                isLoadingEpisodes = false
+            }
+        }
+    }
 
     val initialSort = remember {
-        if (prefs.getString("tv_sort_order", "recent") == "alpha") TvSortOrder.ALPHA else TvSortOrder.RECENT
+        if (prefs.getString("tv_sort_order", "alpha") == "recent") TvSortOrder.RECENT else TvSortOrder.ALPHA
     }
     var sortOrder by remember { mutableStateOf(initialSort) }
 
@@ -167,15 +201,20 @@ fun TvPlayerHubScreen(
                     subtitle = "Videos completed on the Server will automatically appear here."
                 )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
                     items(displayMovies, key = { it.id }) { movie ->
-                        TvAvailableMovieRow(
+                        TvAvailableMovieCard(
                             movie = movie,
                             onPlay = {
                                 val url = movie.effectivePlayUrl
                                 if (url.isNotBlank()) onPlayMovie(url, movie.cleanTitle)
-                            },
-                            onDelete = { onDelete(movie.name) }
+                            }
                         )
                     }
                 }
@@ -192,7 +231,13 @@ fun TvPlayerHubScreen(
                     items(currentlyDownloading, key = { it.id }) { item ->
                         TvDownloadingItemRow(
                             item = item,
-                            onPrioritize = { onPrioritize(item.name) },
+                            onPrioritize = {
+                                if (item.hasMultipleEpisodes || item.episodes.isNotEmpty() || item.totalEpisodes > 1) {
+                                    openEpisodes(item)
+                                } else {
+                                    onPrioritize(item.name)
+                                }
+                            },
                             onSetLow = { onSetLowPriority(item.name) },
                             onSetNormal = { onSetNormalPriority(item.name) },
                             onDelete = { onDelete(item.name) }
@@ -201,64 +246,143 @@ fun TvPlayerHubScreen(
                 }
             }
         }
+
+        val epParent = activeEpisodeItem
+        if (epParent != null) {
+            TvEpisodeSelectionDialog(
+                item = epParent,
+                episodes = episodeList,
+                isLoading = isLoadingEpisodes,
+                onSelectEpisode = { ep ->
+                    activeEpisodeItem = null
+                    onPlayEpisode(epParent, ep)
+                },
+                onDismiss = { activeEpisodeItem = null }
+            )
+        }
     }
 }
 
 @Composable
-fun TvAvailableMovieRow(
+fun TvAvailableMovieCard(
     movie: DownloadItem,
-    onPlay: () -> Unit,
-    onDelete: () -> Unit
+    onPlay: () -> Unit
 ) {
     val (badgeBg, badgeColor, badgeText) = when (movie.storageSource) {
-        StorageSource.LOCAL_STORAGE -> Triple(Color(0xFF10B981).copy(alpha = 0.2f), Color(0xFF10B981), "Local")
-        StorageSource.USB_DRIVE -> Triple(Color(0xFFF59E0B).copy(alpha = 0.2f), Color(0xFFF59E0B), "USB")
-        StorageSource.SERVER -> Triple(TvPrimary.copy(alpha = 0.2f), TvPrimary, "Server")
+        StorageSource.LOCAL_STORAGE -> Triple(Color(0xFF10B981).copy(alpha = 0.85f), Color.White, "Local")
+        StorageSource.USB_DRIVE -> Triple(Color(0xFFF59E0B).copy(alpha = 0.9f), Color.Black, "USB")
+        StorageSource.SERVER -> Triple(TvPrimary.copy(alpha = 0.88f), TvBackground, "Server")
     }
+    var isFocused by remember { mutableStateOf(false) }
+    val thumbSource = movie.effectivePlayUrl
 
     TvFocusableCard(
-        modifier = Modifier.fillMaxWidth().height(80.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(232.dp)
+            .onFocusChanged { isFocused = it.isFocused },
         onClick = onPlay
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.weight(1f)
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 16:9 Thumbnail Area
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(152.dp)
+                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
             ) {
-                Icon(Icons.Default.PlayCircle, contentDescription = null, tint = badgeColor, modifier = Modifier.size(36.dp))
-                Column {
-                    Text(text = movie.cleanTitle, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
-                    Text(
-                        text = if (movie.storageSource == StorageSource.SERVER)
-                            "${movie.sizeFormatted} • Instant Stream"
-                        else
-                            "${movie.sizeFormatted} • Offline Ready (${movie.storageSource.label})",
-                        fontSize = 12.sp,
-                        color = TvTextSecondary
-                    )
+                TvVideoThumbnail(
+                    mediaSource = thumbSource,
+                    contentDescription = movie.cleanTitle,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Bottom gradient scrim for readability
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.15f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.65f)
+                                )
+                            )
+                        )
+                )
+
+                // Top badges: Source (left) & Size (right)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
+                        Text(
+                            text = badgeText,
+                            color = badgeColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(6.dp), color = Color.Black.copy(alpha = 0.65f)) {
+                        Text(
+                            text = movie.sizeFormatted,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                // Centered Play Pill
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(46.dp),
+                    shape = CircleShape,
+                    color = if (isFocused) TvPrimary else Color.Black.copy(alpha = 0.6f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = if (isFocused) TvBackground else Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = badgeBg
-                ) {
-                    Text(text = badgeText, color = badgeColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = TvSuccess.copy(alpha = 0.2f)
-                ) {
-                    Text(text = "Ready", color = TvSuccess, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                }
+            // Title & Status Footer
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = movie.cleanTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isFocused) TvPrimary else Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 18.sp
+                )
+                Text(
+                    text = if (movie.storageSource == StorageSource.SERVER) "Instant Stream • Ready"
+                    else "Offline Ready (${movie.storageSource.label})",
+                    fontSize = 11.sp,
+                    color = TvTextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -327,7 +451,6 @@ fun TvSubtabPill(label: String, isSelected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
             .clickable(onClick = onClick)
             .background(
                 color = when {
@@ -355,7 +478,6 @@ fun TvActionButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
             .clickable(onClick = onClick)
             .background(
                 color = if (isFocused) TvPrimary.copy(alpha = 0.3f) else TvSurface,
@@ -383,4 +505,118 @@ fun TvEmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: S
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TvTextSecondary)
         }
     }
+}
+
+@Composable
+fun TvEpisodeSelectionDialog(
+    item: DownloadItem,
+    episodes: List<TorrentEpisode>,
+    isLoading: Boolean,
+    onSelectEpisode: (TorrentEpisode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = TvSurface,
+        title = {
+            Column {
+                Text(
+                    text = "Select Episode",
+                    color = TvPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = item.cleanTitle,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)) {
+                when {
+                    isLoading -> {
+                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = TvPrimary)
+                        }
+                    }
+                    episodes.isEmpty() -> {
+                        Text(
+                            text = "No episodes found for this torrent yet.",
+                            color = TvTextSecondary,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                    else -> {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(episodes, key = { it.index }) { ep ->
+                                TvFocusableCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { onSelectEpisode(ep) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PlayCircle,
+                                                contentDescription = null,
+                                                tint = TvPrimary,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = ep.name.ifBlank { "Episode ${ep.index + 1}" },
+                                                    color = Color.White,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = ep.sizeFormatted.ifBlank { ep.sizeStr },
+                                                    color = TvTextSecondary,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (ep.isDownloaded) TvSuccess.copy(alpha = 0.2f) else TvPrimary.copy(alpha = 0.2f)
+                                        ) {
+                                            Text(
+                                                text = if (ep.isDownloaded) "Ready" else "Stream",
+                                                color = if (ep.isDownloaded) TvSuccess else TvPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = TvTextSecondary)
+            }
+        }
+    )
 }

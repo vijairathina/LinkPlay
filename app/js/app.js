@@ -181,7 +181,7 @@ window.App = (function() {
             badge.innerHTML = `
                 <div class="usb-target-title" style="color:#c084fc;"><span>🖥️</span><span>Target: Server</span></div>
                 <div class="usb-target-path">${hostIp}:8080 • /app/uploads/ (Zero TV Space)</div>
-                <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
+                <div class="usb-target-hint" style="font-size:14px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
             `;
             if (usbStatusBadge) {
                 usbStatusBadge.innerHTML = `<span class="status-dot active" style="background:#a855f7;box-shadow:0 0 8px #a855f7;"></span><span>Server Storage</span>`;
@@ -190,7 +190,7 @@ window.App = (function() {
             badge.innerHTML = `
                 <div class="usb-target-title" style="color:#10b981;"><span>💾</span><span>Target: ${selectedStorage.displayName || selectedStorage.label} (USB)</span></div>
                 <div class="usb-target-path">${selectedStorage.label}/LinkPlay/Received/</div>
-                <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
+                <div class="usb-target-hint" style="font-size:14px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
             `;
             if (usbStatusBadge) {
                 usbStatusBadge.innerHTML = `<span class="status-dot active"></span><span>USB: ${selectedStorage.label}</span>`;
@@ -200,7 +200,7 @@ window.App = (function() {
             badge.innerHTML = `
                 <div class="usb-target-title" style="color:var(--primary-cyan);"><span>📱</span><span>Target: Local Storage (TV Flash)</span></div>
                 <div class="usb-target-path">${locLabel}/LinkPlay/Received/</div>
-                <div class="usb-target-hint" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
+                <div class="usb-target-hint" style="font-size:14px; color:var(--text-muted); margin-top:4px;">Press Enter to switch: Local / USB / Server</div>
             `;
             if (usbStatusBadge) {
                 usbStatusBadge.innerHTML = `<span class="status-dot active" style="background:#00f2fe;box-shadow:0 0 8px #00f2fe;"></span><span>Local Storage</span>`;

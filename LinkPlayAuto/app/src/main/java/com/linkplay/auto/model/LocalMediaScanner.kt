@@ -99,4 +99,8 @@ object LocalMediaScanner {
         Log.i(TAG, "scanVideos finished: found ${videos.size} videos")
         return videos
     }
+
+    fun scanMediaVideos(context: Context): List<MediaVideoItem> {
+        return scanVideos(context).map { MediaVideoItem.fromLocal(it) }
+    }
 }

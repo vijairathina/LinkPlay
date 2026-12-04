@@ -1599,10 +1599,10 @@
                         <span class="online-dot"></span>
                         <span>Online</span>
                     </div>
-                    <a href="/LinkPlay.apk" class="nav-install-btn" download title="Download and install LinkPlay Android App">
+                    <button type="button" class="nav-install-btn" onclick="openInstallModal()" title="Download LinkPlay for Android TV, Phone, or Samsung TV">
                         <span>📱</span>
-                        <span>Install App</span>
-                    </a>
+                        <span>App</span>
+                    </button>
                 </div>
             </div>
             <div class="nav-row-sub">
@@ -1792,6 +1792,7 @@
 
     <!-- Toast Notification -->
     <div class="toast" id="toast"></div>
+    <script src="/install-modal.js"></script>
 
     <script>
         const API_ENDPOINT = '/api/downloads';
@@ -1832,6 +1833,21 @@
         const bufferingStatusText = document.getElementById('buffering-status-text');
         const audioWrap = document.getElementById('audio-track-selector-wrap');
         const audioSelect = document.getElementById('audio-track-select');
+
+        if (videoElement) {
+            videoElement.addEventListener('playing', () => {
+                if (bufferingOverlay) bufferingOverlay.style.display = 'none';
+            });
+            videoElement.addEventListener('canplay', () => {
+                if (bufferingOverlay) bufferingOverlay.style.display = 'none';
+            });
+            videoElement.addEventListener('waiting', () => {
+                if (bufferingOverlay && activeVideoUrl) {
+                    bufferingOverlay.style.display = 'flex';
+                    if (bufferingStatusText) bufferingStatusText.textContent = 'Buffering Stream...';
+                }
+            });
+        }
 
         function updateModalNavButtons() {
             const btnPrev = document.getElementById('btn-modal-prev');
@@ -1920,12 +1936,15 @@
             }
 
             // Streaming URL setup:
-            const isTorrentLiveStream = typeof urlOrName === 'string' && urlOrName.includes(':8889');
+            const hasUrl = typeof urlOrName === 'string' && urlOrName.trim().length > 0;
+            const isTorrentLiveStream = hasUrl && urlOrName.includes(':8889');
             const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
             const isMkv = movieName.toLowerCase().endsWith('.mkv');
 
             let finalStreamUrl = '';
-            if (isTorrentLiveStream) {
+            if (!hasUrl) {
+                finalStreamUrl = '';
+            } else if (isTorrentLiveStream) {
                 finalStreamUrl = urlOrName;
             } else if (isSafari && isMkv) {
                 // Safari on macOS/iOS requires remuxing because Safari does not demux MKV container
@@ -1935,10 +1954,23 @@
                 finalStreamUrl = movieObj ? (movieObj.stream_url || `/files/${encodeURIComponent(movieName)}`) : (urlOrName.startsWith('http') || urlOrName.startsWith('/files/') ? urlOrName : `/files/${encodeURIComponent(urlOrName)}`);
             }
 
+            let liveStreamRetryCount = 0;
             activeVideoUrl = finalStreamUrl;
-            videoElement.src = finalStreamUrl;
             videoElement.onerror = () => {
-                if (videoElement.src && !videoElement.src.includes('/api/stream_video')) {
+                if (!activeVideoUrl) return;
+                if (activeVideoUrl.includes(':8889') && liveStreamRetryCount < 4) {
+                    liveStreamRetryCount++;
+                    if (bufferingOverlay) bufferingOverlay.style.display = 'flex';
+                    if (bufferingStatusText) bufferingStatusText.textContent = `Buffering live stream (attempt ${liveStreamRetryCount}/4)...`;
+                    setTimeout(() => {
+                        if (videoModal.style.display === 'flex' && activeVideoUrl) {
+                            videoElement.src = activeVideoUrl;
+                            videoElement.play().catch(() => {});
+                        }
+                    }, 1200);
+                    return;
+                }
+                if (videoElement.src && !videoElement.src.includes('/api/stream_video') && !activeVideoUrl.includes(':8889')) {
                     console.warn('Direct stream failed, falling back to remuxed stream...');
                     const fallbackUrl = `/api/stream_video?file=${encodeURIComponent(movieName)}&audio=${currentAudioIndex}&start=0`;
                     activeVideoUrl = fallbackUrl;
@@ -1947,7 +1979,15 @@
                     videoElement.play().catch(() => {});
                 }
             };
-            if (btnOpenExternal) btnOpenExternal.href = finalStreamUrl;
+            if (finalStreamUrl) {
+                videoElement.src = finalStreamUrl;
+            } else {
+                videoElement.removeAttribute('src');
+                videoElement.load();
+                if (bufferingOverlay) bufferingOverlay.style.display = 'flex';
+                if (bufferingStatusText) bufferingStatusText.textContent = 'Starting live stream & buffering...';
+            }
+            if (btnOpenExternal) btnOpenExternal.href = finalStreamUrl || '#';
             videoModal.style.display = 'flex';
 
             // Playlist
@@ -2085,13 +2125,16 @@
                 const epName = ep.name || ('Episode ' + (ep.index + 1));
                 const epSize = ep.sizeFormatted || ep.sizeStr || '';
                 const epStreamUrl = ep.streamUrl || `/files/${encodeURIComponent(epName)}`;
+                const epClick = ep.isDownloaded
+                    ? `closeEpisodesModal(); openVideoModal('${escapeHtml(epStreamUrl)}', '${escapeHtml(epName)}')`
+                    : `closeEpisodesModal(); playDownloadingEpisode('${escapeHtml(rawName)}', ${Number(ep.index || 0)}, '${escapeHtml(epName)}', '${escapeHtml(epStreamUrl)}')`;
                 html += `
                     <div class="episode-row">
                         <div>
                             <div class="episode-title">${escapeHtml(epName)}</div>
                             <div style="font-size:11px; color:var(--text-muted);">${epSize}</div>
                         </div>
-                        <button class="btn-card-action btn-card-play" onclick="closeEpisodesModal(); openVideoModal('${escapeHtml(epName)}', '${escapeHtml(epName)}')">
+                        <button class="btn-card-action btn-card-play" onclick="${epClick}">
                             <span>▶</span> <span>Play Episode</span>
                         </button>
                     </div>
@@ -2586,7 +2629,7 @@
                                     <span>⏸ Pause</span>
                                 </button>
                             `}
-                            <button class="btn-action stream-btn" onclick="openVideoModal('${escapeHtml(item.stream_url || '')}', '${escapeHtml(titleStr)}')">
+                            <button class="btn-action stream-btn" onclick="streamDownloadingItem('${escapeHtml(item.name)}', '${escapeHtml(titleStr)}', ${Boolean(item.episodes && item.episodes.length > 1)})">
                                 <span>▶️ Stream Now</span>
                             </button>
                             <button class="btn-action del-btn" onclick="cancelDownload('${escapeHtml(item.name)}')">
@@ -2597,6 +2640,80 @@
                 `;
             });
             container.innerHTML = html;
+        }
+
+        function playDownloadingEpisode(torrentName, fileIdx, epTitle, fallbackUrl) {
+            openVideoModal('', epTitle);
+            if (bufferingOverlay) bufferingOverlay.style.display = 'flex';
+            if (bufferingStatusText) bufferingStatusText.textContent = `Starting ${epTitle} & buffering...`;
+
+            fetch(`/start_torrent?file=${encodeURIComponent(torrentName)}&fileIdx=${fileIdx}&episode=${encodeURIComponent(epTitle)}`)
+                .then(r => r.json())
+                .then(data => {
+                    fetchDashboard();
+                    let streamUrl = (data && data.streamUrl) ? data.streamUrl : (fallbackUrl || '');
+                    if (streamUrl.endsWith(':8889') || streamUrl.endsWith(':8889/')) {
+                        streamUrl = streamUrl.replace(/\/?$/, `/${fileIdx}`);
+                    }
+                    const delayMs = (data && data.isDownloaded) ? 50 : 900;
+                    if (streamUrl && videoModal.style.display === 'flex') {
+                        setTimeout(() => {
+                            if (videoModal.style.display !== 'flex') return;
+                            activeVideoUrl = streamUrl;
+                            videoElement.src = streamUrl;
+                            if (btnOpenExternal) btnOpenExternal.href = streamUrl;
+                            videoElement.play().catch(() => {});
+                        }, delayMs);
+                    }
+                })
+                .catch(() => {
+                    if (fallbackUrl && videoModal.style.display === 'flex') {
+                        activeVideoUrl = fallbackUrl;
+                        videoElement.src = fallbackUrl;
+                        if (btnOpenExternal) btnOpenExternal.href = fallbackUrl;
+                        videoElement.play().catch(() => {});
+                    }
+                });
+        }
+
+        function streamDownloadingItem(name, title, hasEpisodes) {
+            if (hasEpisodes) {
+                openEpisodesModal(encodeURIComponent(name));
+                fetch(`/api/prioritize?file=${encodeURIComponent(name)}`)
+                    .then(() => fetchDashboard())
+                    .catch(() => {});
+                return;
+            }
+
+            // Open player immediately with buffering overlay, then start stream in background
+            openVideoModal('', title);
+            if (bufferingOverlay) bufferingOverlay.style.display = 'flex';
+            if (bufferingStatusText) bufferingStatusText.textContent = `Starting live stream & buffering...`;
+
+            fetch(`/api/prioritize?file=${encodeURIComponent(name)}`)
+                .then(r => r.json())
+                .then(data => {
+                    fetchDashboard();
+                    let streamUrl = (data && data.streamUrl) ? data.streamUrl : '';
+                    if (streamUrl.endsWith(':8889') || streamUrl.endsWith(':8889/')) {
+                        streamUrl = streamUrl.replace(/\/?$/, '/0');
+                    }
+                    if (streamUrl && videoModal.style.display === 'flex') {
+                        setTimeout(() => {
+                            if (videoModal.style.display !== 'flex') return;
+                            activeVideoUrl = streamUrl;
+                            videoElement.src = streamUrl;
+                            if (btnOpenExternal) btnOpenExternal.href = streamUrl;
+                            videoElement.play().catch(() => {});
+                        }, 1100);
+                    } else if (!streamUrl && videoModal.style.display === 'flex') {
+                        if (bufferingStatusText) bufferingStatusText.textContent = 'Waiting for peer pieces...';
+                    }
+                })
+                .catch(() => {
+                    if (bufferingStatusText) bufferingStatusText.textContent = 'Failed to start stream';
+                    showToast('Failed to start stream', '⚠️');
+                });
         }
 
         function pauseTorrent(name) {

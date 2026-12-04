@@ -79,7 +79,7 @@ window.FileReceiver = (function() {
                     });
                 } catch (err) {
                     console.error('[FileReceiver] QR code error for ' + id + ':', err);
-                    qrContainer.innerHTML = `<div style="padding:8px;color:#fff;font-size:11px;">${senderUrl}</div>`;
+                    qrContainer.innerHTML = `<div style="padding:8px;color:#fff;font-size:14px;">${senderUrl}</div>`;
                 }
             }
         });
@@ -412,7 +412,7 @@ window.FileReceiver = (function() {
                         border: none;
                         border-radius: 8px;
                         padding: 6px 18px;
-                        font-size: 13px;
+                        font-size: 17px;
                         font-weight: 700;
                         cursor: pointer;
                     ">${actionText}</button>
@@ -659,11 +659,11 @@ window.FileReceiver = (function() {
                         border: none;
                         border-radius: 8px;
                         padding: 8px 16px;
-                        font-size: 14px;
+                        font-size: 18px;
                         font-weight: 600;
                         cursor: pointer;
                     ">${actionText}</button>
-                    <button class="action-btn-delete focusable" id="btn-del-${fileId}" tabindex="0" style="padding: 8px 16px; font-size: 14px;">🗑️ Delete</button>
+                    <button class="action-btn-delete focusable" id="btn-del-${fileId}" tabindex="0" style="padding: 8px 16px; font-size: 18px;">🗑️ Delete</button>
                 </div>
             `;
 

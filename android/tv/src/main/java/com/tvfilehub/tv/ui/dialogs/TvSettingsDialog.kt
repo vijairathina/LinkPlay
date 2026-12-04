@@ -48,7 +48,10 @@ fun TvSettingsDialog(
                     }
                     Switch(
                         checked = isManualOffline,
-                        onCheckedChange = { isManualOffline = it },
+                        onCheckedChange = { offline ->
+                            isManualOffline = offline
+                            storageMode = if (offline) Constants.STORAGE_MODE_LOCAL else Constants.STORAGE_MODE_SERVER
+                        },
                         colors = SwitchDefaults.colors(checkedThumbColor = TvPrimary)
                     )
                 }
