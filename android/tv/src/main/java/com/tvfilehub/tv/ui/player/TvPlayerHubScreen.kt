@@ -16,8 +16,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +51,7 @@ fun TvPlayerHubScreen(
     onPlayMovie: (streamUrl: String, title: String) -> Unit,
     onPlayEpisode: (item: DownloadItem, episode: TorrentEpisode) -> Unit = { _, _ -> },
     onPrioritize: (String) -> Unit,
+    onCancel: (String) -> Unit = {},
     onSetLowPriority: (String) -> Unit,
     onSetNormalPriority: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -59,6 +64,7 @@ fun TvPlayerHubScreen(
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("tvfilehub_tv_prefs", Context.MODE_PRIVATE) }
     var selectedSubtab by remember { mutableStateOf(0) } // 0: Available, 1: Downloads
+    val firstDownloadPlayFocus = remember { FocusRequester() }
     var activeEpisodeItem by remember { mutableStateOf<DownloadItem?>(null) }
     var episodeList by remember { mutableStateOf<List<TorrentEpisode>>(emptyList()) }
     var isLoadingEpisodes by remember { mutableStateOf(false) }
@@ -126,7 +132,9 @@ fun TvPlayerHubScreen(
             // Quick TV Remote Action Buttons
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvActionButton(label = "🔄 Refresh", onClick = onRefresh)
-                TvActionButton(label = "📁 Storage", onClick = onOpenStorageDialog)
+                if (!com.tvfilehub.tv.tailscale.TailscaleProvider.isAvailable) {
+                    TvActionButton(label = "📁 Storage", onClick = onOpenStorageDialog)
+                }
                 TvActionButton(label = "🔗 URL / Magnet", onClick = onOpenUrlDialog)
                 TvActionButton(label = "⚙️ Settings", onClick = onOpenSettingsDialog)
             }
@@ -149,6 +157,9 @@ fun TvPlayerHubScreen(
                 TvSubtabPill(
                     label = "⚡ Active Downloads & Queue (${currentlyDownloading.size})",
                     isSelected = selectedSubtab == 1,
+                    modifier = if (currentlyDownloading.isNotEmpty()) {
+                        Modifier.focusProperties { down = firstDownloadPlayFocus }
+                    } else Modifier,
                     onClick = { selectedSubtab = 1 }
                 )
             }
@@ -228,9 +239,11 @@ fun TvPlayerHubScreen(
                 )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(currentlyDownloading, key = { it.id }) { item ->
+                    items(currentlyDownloading.size, key = { idx -> currentlyDownloading[idx].id }) { idx ->
+                        val item = currentlyDownloading[idx]
                         TvDownloadingItemRow(
                             item = item,
+                            playFocusRequester = if (idx == 0) firstDownloadPlayFocus else null,
                             onPrioritize = {
                                 if (item.hasMultipleEpisodes || item.episodes.isNotEmpty() || item.totalEpisodes > 1) {
                                     openEpisodes(item)
@@ -238,6 +251,7 @@ fun TvPlayerHubScreen(
                                     onPrioritize(item.name)
                                 }
                             },
+                            onCancel = { onCancel(item.name) },
                             onSetLow = { onSetLowPriority(item.name) },
                             onSetNormal = { onSetNormalPriority(item.name) },
                             onDelete = { onDelete(item.name) }
@@ -388,23 +402,31 @@ fun TvAvailableMovieCard(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TvDownloadingItemRow(
     item: DownloadItem,
+    playFocusRequester: FocusRequester? = null,
     onPrioritize: () -> Unit,
+    onCancel: () -> Unit = {},
     onSetLow: () -> Unit,
     onSetNormal: () -> Unit,
     onDelete: () -> Unit
 ) {
-    TvFocusableCard(
-        modifier = Modifier.fillMaxWidth().height(100.dp),
-        onClick = onPrioritize
+    val playFocus = playFocusRequester ?: remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val deleteFocus = remember { FocusRequester() }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = TvCard,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -412,6 +434,7 @@ fun TvDownloadingItemRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(text = item.cleanTitle, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(12.dp))
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = if (item.priority == "Highest") TvDanger.copy(alpha = 0.25f) else TvSecondary.copy(alpha = 0.25f)
@@ -437,19 +460,74 @@ fun TvDownloadingItemRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "${item.progressInt}% • ${item.speed} • ${item.peers} peers", fontSize = 12.sp, color = TvPrimary)
-                Text(text = "${item.downloaded} / ${item.total} • ETA: ${item.timeRemaining}", fontSize = 12.sp, color = TvTextSecondary)
+                val pctText = String.format("%.1f%%", item.progress)
+                val statusPrefix = if (item.status.isNotBlank()) "${item.status} • " else ""
+                Text(
+                    text = "$statusPrefix$pctText • ${item.speed} • ${item.peers} peers",
+                    fontSize = 12.sp,
+                    color = TvPrimary
+                )
+                Text(
+                    text = if (item.total.isNotBlank()) "${item.downloaded} / ${item.total} • ETA: ${item.timeRemaining}" else item.name,
+                    fontSize = 12.sp,
+                    color = TvTextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 420.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TvActionButton(
+                    label = "▶ Play",
+                    modifier = Modifier
+                        .focusRequester(playFocus)
+                        .focusProperties {
+                            left = playFocus
+                            right = cancelFocus
+                        },
+                    onClick = onPrioritize
+                )
+                TvActionButton(
+                    label = "⏹ Cancel",
+                    modifier = Modifier
+                        .focusRequester(cancelFocus)
+                        .focusProperties {
+                            left = playFocus
+                            right = deleteFocus
+                        },
+                    onClick = onCancel
+                )
+                TvActionButton(
+                    label = "🗑 Delete",
+                    modifier = Modifier
+                        .focusRequester(deleteFocus)
+                        .focusProperties {
+                            left = cancelFocus
+                            right = deleteFocus
+                        },
+                    onClick = onDelete
+                )
             }
         }
     }
 }
 
 @Composable
-fun TvSubtabPill(label: String, isSelected: Boolean, onClick: () -> Unit) {
+fun TvSubtabPill(
+    label: String,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     var isFocused by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
             .background(
@@ -472,11 +550,11 @@ fun TvSubtabPill(label: String, isSelected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun TvActionButton(label: String, onClick: () -> Unit) {
+fun TvActionButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
             .background(

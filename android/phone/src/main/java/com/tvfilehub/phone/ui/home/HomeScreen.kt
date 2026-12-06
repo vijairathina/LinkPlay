@@ -29,7 +29,8 @@ fun HomeScreen(
     onNavigateToPlayer: () -> Unit,
     onNavigateToTransfer: () -> Unit,
     onNavigateToFiles: () -> Unit,
-    onPlayMedia: (streamUrl: String, title: String, startPosSec: Long) -> Unit
+    onPlayMedia: (streamUrl: String, title: String, startPosSec: Long) -> Unit,
+    onOpenTailscaleDialog: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showServerInfo by remember { mutableStateOf(false) }
@@ -67,6 +68,9 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    com.tvfilehub.phone.tailscale.TailscaleProvider.TailscaleHeaderBadge(
+                        onClick = onOpenTailscaleDialog
+                    )
                     // Small Server Status Dot (Touch for info tooltip)
                     Box(
                         modifier = Modifier

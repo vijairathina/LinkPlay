@@ -6,6 +6,7 @@
             id: 'android_tv',
             icon: '📺',
             name: 'Android TV',
+            version: '1.1.6',
             subtitle: 'Google TV / Android TV Box / RPi4',
             filename: 'LinkPlay-AndroidTV.apk',
             downloadUrl: '/LinkPlayTV.apk',
@@ -13,9 +14,21 @@
             available: true
         },
         {
+            id: 'android_tv_tailscale',
+            icon: '🛡️',
+            name: 'Android TV (Tailscale)',
+            version: '1.1.6-tailscale',
+            subtitle: 'Built-in Tailscale VPN • Remote Access',
+            filename: 'LinkPlay-AndroidTV-Tailscale.apk',
+            downloadUrl: '/LinkPlayTV-Tailscale.apk',
+            sizeFormatted: 'APK',
+            available: true
+        },
+        {
             id: 'android_phone',
             icon: '📱',
             name: 'Android Phone',
+            version: '1.1.6',
             subtitle: 'Mobile App + Companion Sender',
             filename: 'LinkPlay-Phone.apk',
             downloadUrl: '/LinkPlay.apk',
@@ -23,9 +36,21 @@
             available: true
         },
         {
+            id: 'android_phone_tailscale',
+            icon: '🛡️',
+            name: 'Android Phone (Tailscale)',
+            version: '1.1.6-tailscale',
+            subtitle: 'Built-in Tailscale VPN • Remote Access',
+            filename: 'LinkPlay-Phone-Tailscale.apk',
+            downloadUrl: '/LinkPlay-Tailscale.apk',
+            sizeFormatted: 'APK',
+            available: true
+        },
+        {
             id: 'samsung_tv',
             icon: '🖥️',
             name: 'Samsung TV',
+            version: '1.1.9',
             subtitle: 'Tizen OS Package (.wgt)',
             filename: 'LinkPlay-SamsungTV.wgt',
             downloadUrl: '/TVFileHub.wgt',
@@ -36,7 +61,9 @@
 
     const ICON_MAP = {
         android_tv: '📺',
+        android_tv_tailscale: '🛡️',
         android_phone: '📱',
+        android_phone_tailscale: '🛡️',
         samsung_tv: '🖥️'
     };
 
@@ -145,11 +172,30 @@
                 font-size: 15px;
                 font-weight: 700;
                 color: #ffffff;
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                flex-wrap: wrap;
+            }
+            .lp-pkg-ver {
+                font-size: 11px;
+                font-weight: 700;
+                color: #00f2fe;
+                background: rgba(0, 242, 254, 0.12);
+                border: 1px solid rgba(0, 242, 254, 0.28);
+                border-radius: 6px;
+                padding: 1px 6px;
+                line-height: 1.4;
             }
             .lp-pkg-meta {
                 font-size: 12px;
                 color: #94a3b8;
                 margin-top: 2px;
+            }
+            .lp-pkg-date {
+                font-size: 11px;
+                color: #64748b;
+                margin-top: 3px;
             }
             .lp-pkg-btn {
                 display: inline-flex;
@@ -207,6 +253,24 @@
         return el;
     }
 
+    function formatPkgDate(pkg) {
+        if (pkg.modifiedTimestamp && pkg.modifiedTimestamp > 0) {
+            try {
+                const d = new Date(pkg.modifiedTimestamp);
+                if (!isNaN(d.getTime())) {
+                    return d.toLocaleString(undefined, {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            } catch (e) {}
+        }
+        return pkg.modifiedFormatted || '';
+    }
+
     function renderPackages(packages) {
         const list = document.getElementById('lp-install-list');
         if (!list) return;
@@ -214,13 +278,17 @@
             const icon = pkg.icon || ICON_MAP[pkg.id] || '📦';
             const btnClass = pkg.available === false ? 'lp-pkg-btn disabled' : 'lp-pkg-btn';
             const btnLabel = pkg.available === false ? 'Unavailable' : '⬇ Download';
+            const versionBadge = pkg.version ? `<span class="lp-pkg-ver">v${pkg.version}</span>` : '';
+            const dateStr = formatPkgDate(pkg);
+            const dateLine = dateStr ? `<div class="lp-pkg-date">Updated: ${dateStr}</div>` : '';
             return `
                 <div class="lp-pkg-card">
                     <div class="lp-pkg-left">
                         <div class="lp-pkg-icon">${icon}</div>
                         <div>
-                            <div class="lp-pkg-name">${pkg.name}</div>
+                            <div class="lp-pkg-name">${pkg.name}${versionBadge}</div>
                             <div class="lp-pkg-meta">${pkg.subtitle} • ${pkg.filename} (${pkg.sizeFormatted})</div>
+                            ${dateLine}
                         </div>
                     </div>
                     <a href="${pkg.downloadUrl}" class="${btnClass}" download="${pkg.filename}">${btnLabel}</a>

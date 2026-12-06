@@ -1,6 +1,8 @@
 package com.tvfilehub.tv.ui.manager
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -12,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tvfilehub.core.common.cleanMediaTitle
@@ -26,7 +30,9 @@ import com.tvfilehub.tv.ui.theme.*
 fun TvFileManagerScreen(
     files: List<FileNode>,
     onPlayMedia: (streamUrl: String, title: String) -> Unit,
-    onRefresh: () -> Unit
+    onDeleteFile: (FileNode) -> Unit = {},
+    onRefresh: () -> Unit,
+    storageSummary: String = "Target: /TVFileHub/Received/ • USB & Server Storage"
 ) {
     var fileSortOrder by remember { mutableStateOf(TvSortOrder.RECENT) }
 
@@ -50,7 +56,7 @@ fun TvFileManagerScreen(
         ) {
             Column {
                 Text(text = "📁 Storage Explorer", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                Text(text = "Target: /TVFileHub/Received/ • USB & Server Storage", fontSize = 12.sp, color = TvTextSecondary)
+                Text(text = storageSummary, fontSize = 12.sp, color = TvTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -64,12 +70,23 @@ fun TvFileManagerScreen(
                     isSelected = fileSortOrder == TvSortOrder.ALPHA,
                     onClick = { fileSortOrder = TvSortOrder.ALPHA }
                 )
-                Button(
-                    onClick = onRefresh,
-                    colors = ButtonDefaults.buttonColors(containerColor = TvSurface),
-                    shape = RoundedCornerShape(8.dp)
+                var refreshFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .onFocusChanged { refreshFocused = it.isFocused }
+                        .clickable(onClick = onRefresh)
+                        .background(
+                            color = if (refreshFocused) TvPrimary.copy(alpha = 0.3f) else TvSurface,
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            width = if (refreshFocused) 2.dp else 1.dp,
+                            color = if (refreshFocused) TvFocusBorder else Color.White.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text("🔄 Refresh", color = TvPrimary, fontSize = 13.sp)
+                    Text("🔄 Refresh", color = if (refreshFocused) TvPrimary else Color.White, fontSize = 13.sp)
                 }
             }
         }
@@ -91,30 +108,113 @@ fun TvFileManagerScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(sortedFiles) { file ->
-                    TvFocusableCard(
-                        modifier = Modifier.height(90.dp),
-                        onClick = {
-                            if (!file.isDirectory && file.path.isNotBlank()) {
-                                onPlayMedia(file.path, file.name.cleanMediaTitle())
-                            }
-                        }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = TvCard,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
                                 .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = if (file.isDirectory) Icons.Default.Folder else Icons.Default.VideoFile,
-                                contentDescription = null,
-                                tint = if (file.isDirectory) TvWarning else TvPrimary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(text = file.name, color = Color.White, fontSize = 14.sp, maxLines = 1)
-                                Text(text = "${file.sizeFormatted} • ${file.extension.uppercase()}", fontSize = 11.sp, color = TvTextSecondary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (file.isDirectory) Icons.Default.Folder else Icons.Default.VideoFile,
+                                    contentDescription = null,
+                                    tint = if (file.isDirectory) TvWarning else TvPrimary,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = file.name,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${file.sizeFormatted} • ${file.extension.uppercase()}",
+                                        fontSize = 11.sp,
+                                        color = TvTextSecondary
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                var playFocused by remember { mutableStateOf(false) }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .onFocusChanged { playFocused = it.isFocused }
+                                        .clickable {
+                                            if (!file.isDirectory && file.path.isNotBlank()) {
+                                                onPlayMedia(file.path, file.name.cleanMediaTitle())
+                                            }
+                                        }
+                                        .background(
+                                            color = if (playFocused) TvPrimary.copy(alpha = 0.28f) else TvSurface,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            width = if (playFocused) 2.dp else 1.dp,
+                                            color = if (playFocused) TvFocusBorder else Color.White.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "▶ Play",
+                                        color = if (playFocused) TvPrimary else Color.White,
+                                        fontSize = 12.sp
+                                    )
+                                }
+
+                                var deleteFocused by remember { mutableStateOf(false) }
+                                Box(
+                                    modifier = Modifier
+                                        .onFocusChanged { deleteFocused = it.isFocused }
+                                        .clickable { onDeleteFile(file) }
+                                        .background(
+                                            color = if (deleteFocused) TvDanger.copy(alpha = 0.28f) else TvSurface,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            width = if (deleteFocused) 2.dp else 1.dp,
+                                            color = if (deleteFocused) TvDanger else Color.White.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete ${file.name}",
+                                            tint = TvDanger,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "Delete",
+                                            color = if (deleteFocused) TvDanger else Color.White,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

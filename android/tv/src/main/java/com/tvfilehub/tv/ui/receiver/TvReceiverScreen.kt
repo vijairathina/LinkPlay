@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tvfilehub.core.common.QrCodeGenerator
+import com.tvfilehub.core.services.UsbDriveInfo
 import com.tvfilehub.tv.ui.components.TvFocusableCard
 import com.tvfilehub.tv.ui.theme.*
 
@@ -30,9 +31,15 @@ fun TvReceiverScreen(
     receiverPort: Int = 8080,
     isOfflineMode: Boolean = false,
     storageTarget: String,
+    isUsbSelected: Boolean = false,
+    availableUsbDrives: List<UsbDriveInfo> = emptyList(),
+    selectedUsbPath: String? = null,
+    onSelectUsbDrive: (UsbDriveInfo) -> Unit = {},
     receivedFiles: List<String>,
+    queuedFiles: Set<String> = emptySet(),
     onClearHistory: () -> Unit,
     onToggleStorageTarget: () -> Unit,
+    onSelectReceivedFile: (String) -> Unit = {},
     onOpenSettings: () -> Unit
 ) {
     val activeUrl = if (isOfflineMode) {
@@ -122,10 +129,11 @@ fun TvReceiverScreen(
                             Text(text = activeUrl, fontSize = 16.sp, color = TvPrimary, style = MaterialTheme.typography.titleSmall)
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = if (isOfflineMode)
-                                    "Direct phone-to-TV transfer via TV's embedded server."
-                                else
-                                    "Uploads routed via Companion Server.",
+                                text = when {
+                                    isOfflineMode -> "Direct phone-to-TV transfer via TV's embedded server."
+                                    storageTarget.startsWith("Tailscale") -> "Uploads routed via Tailscale VPN ($serverIp)."
+                                    else -> "Uploads routed via Companion Server."
+                                },
                                 fontSize = 11.sp,
                                 color = TvTextSecondary
                             )
@@ -136,27 +144,100 @@ fun TvReceiverScreen(
 
                     // Connection Info
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        InfoRow(label = "TV Local IP:", value = localIp)
+                        InfoRow(
+                            label = if (storageTarget.startsWith("Tailscale")) "TV Tailscale IP:" else "TV Local IP:",
+                            value = localIp
+                        )
                         InfoRow(label = "Receiver Port:", value = "$receiverPort")
                         InfoRow(
                             label = "Engine:",
-                            value = if (isOfflineMode) "Embedded TV Server" else "Companion Server"
+                            value = when {
+                                isOfflineMode -> "Embedded TV Server"
+                                storageTarget.startsWith("Tailscale") -> "Tailscale VPN ($serverIp)"
+                                else -> "Companion Server"
+                            }
                         )
                     }
                 }
 
-                // Target Storage Box
-                TvFocusableCard(
-                    modifier = Modifier.fillMaxWidth().height(72.dp),
-                    onClick = onToggleStorageTarget
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Save, contentDescription = null, tint = TvSuccess, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Target Storage: $storageTarget", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                // Target Storage Box (hidden/static in Lite Server-only Tailscale mode)
+                if (com.tvfilehub.tv.tailscale.TailscaleProvider.isAvailable) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, tint = TvSuccess, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Target: $storageTarget", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    }
+                } else {
+                    TvFocusableCard(
+                        modifier = Modifier.fillMaxWidth().height(72.dp),
+                        onClick = onToggleStorageTarget
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Save, contentDescription = null, tint = TvSuccess, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Target Storage: $storageTarget", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                            }
+                            Text(text = "Press OK to toggle Storage (Local Flash / USB)", fontSize = 11.sp, color = TvTextSecondary)
                         }
-                        Text(text = "Press OK to toggle Storage (Local Flash / USB)", fontSize = 11.sp, color = TvTextSecondary)
+                    }
+
+                    if (isUsbSelected) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (availableUsbDrives.isEmpty()) {
+                            Text(
+                                text = "No USB drive detected — plug in a USB drive",
+                                fontSize = 11.sp,
+                                color = TvTextSecondary
+                            )
+                        } else {
+                            Text(
+                                text = "Select USB Drive:",
+                                fontSize = 12.sp,
+                                color = TvTextSecondary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            availableUsbDrives.forEach { drive ->
+                                val isSelected = selectedUsbPath == drive.rootPath ||
+                                    (selectedUsbPath == null && drive == availableUsbDrives.first())
+                                TvFocusableCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp),
+                                    onClick = { onSelectUsbDrive(drive) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "💾 ${drive.label}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (isSelected) TvPrimary else Color.White
+                                            )
+                                            Text(
+                                                text = "${drive.freeFormatted} free / ${drive.totalFormatted} • ${drive.rootPath}",
+                                                fontSize = 10.sp,
+                                                color = TvTextSecondary
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Text("✓ Active", fontSize = 11.sp, color = TvSuccess)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -199,18 +280,45 @@ fun TvReceiverScreen(
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(receivedFiles) { fileName ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp),
-                                colors = CardDefaults.cardColors(containerColor = TvCard)
-                            ) {
+                            val isQueued = fileName in queuedFiles
+                            val lower = fileName.lowercase()
+                            val isVideo = lower.endsWith(".mp4") || lower.endsWith(".mkv") ||
+                                lower.endsWith(".avi") || lower.endsWith(".mov") ||
+                                lower.endsWith(".webm") || lower.endsWith(".m4v") || lower.endsWith(".ts")
+                            TvFocusableCard(
+                                onClick = { onSelectReceivedFile(fileName) },
+                                cornerRadius = 8.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { _ ->
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = TvSuccess, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        imageVector = if (isQueued) Icons.Default.CheckCircle else Icons.Default.InsertDriveFile,
+                                        contentDescription = null,
+                                        tint = if (isQueued) TvSuccess else TvPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(text = fileName, color = Color.White, fontSize = 13.sp)
+                                    Text(
+                                        text = fileName,
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = when {
+                                            isQueued -> "✓ Queued"
+                                            isVideo -> "▶ Play"
+                                            else -> "⬇ Add Queue"
+                                        },
+                                        color = if (isQueued) TvSuccess else TvPrimary,
+                                        fontSize = 11.sp
+                                    )
                                 }
                             }
                         }

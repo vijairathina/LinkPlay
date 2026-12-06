@@ -65,6 +65,7 @@ class TvEmbeddedReceiverServer(
     }
 
     private fun handleClientSocket(socket: Socket) {
+        try {
         socket.use { s ->
             s.soTimeout = 30000
             val input = BufferedInputStream(s.getInputStream())
@@ -111,6 +112,9 @@ class TvEmbeddedReceiverServer(
                     sendResponse(output, 404, "Not Found", "text/plain", "Not Found")
                 }
             }
+        }
+        } catch (_: Throwable) {
+            // Ignore client disconnects and socket read timeouts
         }
     }
 

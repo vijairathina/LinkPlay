@@ -20,9 +20,25 @@ android {
         }
     }
 
+    flavorDimensions += "network"
+    productFlavors {
+        create("standard") {
+            dimension = "network"
+        }
+        create("tailscale") {
+            dimension = "network"
+            applicationId = "com.tvfilehub.phone.tailscale"
+            versionNameSuffix = "-tailscale"
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -79,6 +95,9 @@ dependencies {
 
     // WorkManager
     implementation(libs.androidx.work.runtime.ktx)
+
+    // Embedded Tailscale (tsnet) only in tailscale flavor
+    "tailscaleImplementation"(files("../tv/libs/tsbridge.aar"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

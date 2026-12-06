@@ -41,16 +41,22 @@ if ($env:GRADLE_USER_HOME) {
 
 switch ($Target.ToLower()) {
     "phone" {
-        & $gradleCmd @extraArgs ":phone:assemble$BuildType"
+        & $gradleCmd @extraArgs ":phone:assembleStandard$BuildType"
+    }
+    "phone-tailscale" {
+        & $gradleCmd @extraArgs ":phone:assembleTailscale$BuildType"
     }
     "tv" {
-        & $gradleCmd @extraArgs ":tv:assemble$BuildType"
+        & $gradleCmd @extraArgs ":tv:assembleStandard$BuildType"
+    }
+    "tv-tailscale" {
+        & $gradleCmd @extraArgs ":tv:assembleTailscale$BuildType"
     }
     "auto" {
         & $gradleCmd @extraArgs ":auto:assemble$BuildType"
     }
     default {
-        & $gradleCmd @extraArgs ":phone:assemble$BuildType" ":tv:assemble$BuildType" ":auto:assemble$BuildType"
+        & $gradleCmd @extraArgs ":phone:assembleStandard$BuildType" ":phone:assembleTailscale$BuildType" ":tv:assembleStandard$BuildType" ":tv:assembleTailscale$BuildType" ":auto:assemble$BuildType"
     }
 }
 

@@ -42,6 +42,7 @@ import com.tvfilehub.core.common.formatTime
 import com.tvfilehub.core.services.AudioTrackInfo
 import com.tvfilehub.core.services.MediaPlaybackManager
 import com.tvfilehub.tv.TvApp
+import com.tvfilehub.tv.torrent.TvLocalTorrentEngine
 import com.tvfilehub.tv.ui.components.TvVideoThumbnailCache
 import com.tvfilehub.tv.ui.theme.TvBackground
 import com.tvfilehub.tv.ui.theme.TvFocusBorder
@@ -94,8 +95,14 @@ class TvPlaybackActivity : ComponentActivity() {
         currentPlaylistIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, 0)
 
         playbackManager = MediaPlaybackManager(this)
+        playbackManager.initializePlayer().addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                android.util.Log.e("TvPlaybackError", "URL=$streamUrl code=${error.errorCodeName} msg=${error.message}", error.cause ?: error)
+            }
+        })
 
-        if (streamUrl.isNotBlank()) {
+        val isLocalStreamWaiting = streamUrl.contains("127.0.0.") && !TvLocalTorrentEngine.instance.isStreamHeadReady(streamUrl)
+        if (streamUrl.isNotBlank() && !isLocalStreamWaiting) {
             playbackManager.playMedia(streamUrl, videoTitle, initialSeekMs)
             // Record immediately so this video moves to #1 in Recent Videos
             CoroutineScope(Dispatchers.IO).launch {
@@ -152,10 +159,71 @@ class TvPlaybackActivity : ComponentActivity() {
         setContent {
             val playbackState by playbackManager.playbackState.collectAsState()
             val aspectMode by playbackManager.aspectRatioMode.collectAsState()
+            var bufferedPct by remember { mutableIntStateOf(0) }
+            var downloadSpeedText by remember { mutableStateOf<String?>(null) }
+            var isWaitingForTorrentHead by remember {
+                mutableStateOf(streamUrl.contains("127.0.0.") && !TvLocalTorrentEngine.instance.isStreamHeadReady(streamUrl))
+            }
+
+            LaunchedEffect(streamUrl) {
+                if (isWaitingForTorrentHead) {
+                    while (!TvLocalTorrentEngine.instance.isStreamHeadReady(streamUrl)) {
+                        bufferedPct = TvLocalTorrentEngine.instance.getStreamBufferPercent(streamUrl, 0L, 0L)
+                        kotlinx.coroutines.delay(400)
+                    }
+                    isWaitingForTorrentHead = false
+                    playbackManager.playMedia(streamUrl, videoTitle, initialSeekMs)
+                }
+            }
+
+            LaunchedEffect(playbackState.isBuffering, isWaitingForTorrentHead) {
+                while (playbackState.isBuffering && !isWaitingForTorrentHead) {
+                    val activeUrl = playbackState.mediaUrl.ifBlank { streamUrl }
+                    val exoBuf = playbackManager.initializePlayer().bufferedPercentage.coerceIn(0, 100)
+                    val torrentBuf = if (activeUrl.contains("127.0.0.")) {
+                        TvLocalTorrentEngine.instance.getStreamBufferPercent(
+                            activeUrl,
+                            playbackState.currentPositionMs,
+                            playbackState.durationMs
+                        )
+                    } else 0
+                    bufferedPct = if (exoBuf > 0) exoBuf else torrentBuf
+                    kotlinx.coroutines.delay(250)
+                }
+            }
+
+            LaunchedEffect(playbackState.mediaUrl) {
+                while (true) {
+                    val activeUrl = playbackState.mediaUrl.ifBlank { streamUrl }
+                    val localStats = TvLocalTorrentEngine.instance.getStatsByStreamUrl(activeUrl)
+                    if (localStats != null && localStats.isDownloading) {
+                        val pct = String.format("%.1f%%", localStats.progress)
+                        downloadSpeedText = "⬇ ${localStats.speed} • $pct (${localStats.peers} peers)"
+                    } else if (activeUrl.contains(":8889")) {
+                        val res = TvApp.instance.torrentRepository.getTorrentStats()
+                        if (res is com.tvfilehub.core.common.AppResult.Success && res.data.progress < 100.0) {
+                            val pct = String.format("%.1f%%", res.data.progress)
+                            downloadSpeedText = "⬇ ${res.data.speed} • $pct"
+                        } else {
+                            downloadSpeedText = null
+                        }
+                    } else {
+                        downloadSpeedText = null
+                    }
+                    kotlinx.coroutines.delay(1000)
+                }
+            }
             val osdShow by remember { isOsdVisible }
             val seekText by remember { seekFeedbackText }
             val seekPreview by remember { seekPreviewState }
             val aspectText by remember { aspectFeedbackText }
+
+            LaunchedEffect(playbackState.isPlaying) {
+                while (playbackState.isPlaying) {
+                    kotlinx.coroutines.delay(5000)
+                    saveResumePosition()
+                }
+            }
 
             LaunchedEffect(playbackState.isEnded) {
                 if (playbackState.isEnded) {
@@ -428,8 +496,30 @@ class TvPlaybackActivity : ComponentActivity() {
 
                         // Center Play Controls: Previous, Play/Pause, Next (Transparent Glass)
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (playbackState.isBuffering) {
-                                CircularProgressIndicator(color = TvPrimary, strokeWidth = 4.dp)
+                            if (isWaitingForTorrentHead || playbackState.isBuffering) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.Black.copy(alpha = 0.55f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = TvPrimary,
+                                            strokeWidth = 4.dp,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                        Text(
+                                            text = "Buffering $bufferedPct%",
+                                            color = Color.White,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
                             } else {
                                 var isPrevFocused by remember { mutableStateOf(false) }
                                 var isPlayFocused by remember { mutableStateOf(false) }
@@ -581,6 +671,55 @@ class TvPlaybackActivity : ComponentActivity() {
                                     fontSize = 14.sp
                                 )
                             }
+                        }
+                    }
+                }
+
+                // Top-Right Download Speed Overlay when downloading & playing
+                val activeSpeed = downloadSpeedText
+                if (activeSpeed != null && !osdShow) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 24.dp, end = 32.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Black.copy(alpha = 0.55f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, TvPrimary.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = activeSpeed,
+                            color = TvPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
+                // Standalone Buffering Indicator when OSD is hidden
+                if (!osdShow && (isWaitingForTorrentHead || playbackState.isBuffering)) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.Center),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Black.copy(alpha = 0.55f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = TvPrimary,
+                                strokeWidth = 4.dp,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = "Buffering $bufferedPct%",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }

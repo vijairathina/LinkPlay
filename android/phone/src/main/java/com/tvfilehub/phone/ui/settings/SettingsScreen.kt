@@ -88,7 +88,11 @@ fun LinkPlayToggle(
 }
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(
+    useTailscaleVpn: Boolean = true,
+    onUseTailscaleVpnChange: (Boolean) -> Unit = {},
+    onOpenTailscaleDialog: () -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tvfilehub_prefs", Context.MODE_PRIVATE) }
 
@@ -124,6 +128,67 @@ fun SettingsScreen() {
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary
             )
+        }
+
+        if (com.tvfilehub.phone.tailscale.TailscaleProvider.isAvailable) {
+            item {
+                val tsStatus by com.tvfilehub.phone.tailscale.TailscaleProvider.status.collectAsState()
+                var tsHost by remember {
+                    mutableStateOf(com.tvfilehub.phone.tailscale.TailscaleProvider.getSavedRemoteHost(context))
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Tailscale & Connection Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = useTailscaleVpn,
+                                onClick = { onUseTailscaleVpnChange(true) },
+                                label = { Text("Tailscale VPN") }
+                            )
+                            FilterChip(
+                                selected = !useTailscaleVpn,
+                                onClick = { onUseTailscaleVpnChange(false) },
+                                label = { Text("Local Server") }
+                            )
+                        }
+                        if (useTailscaleVpn) {
+                            OutlinedTextField(
+                                value = tsHost,
+                                onValueChange = { tsHost = it },
+                                label = { Text("Tailscale Server Host / IP") },
+                                placeholder = { Text("newtechnify") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryCyan,
+                                    unfocusedBorderColor = TextSecondary,
+                                    focusedTextColor = TextPrimary,
+                                    unfocusedTextColor = TextPrimary
+                                )
+                            )
+                            Button(
+                                onClick = {
+                                    com.tvfilehub.phone.tailscale.TailscaleProvider.updateRemoteHost(context, tsHost)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryCyan),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("Save Tailscale Server", color = DarkBackground)
+                            }
+                        }
+                        OutlinedButton(onClick = onOpenTailscaleDialog) {
+                            Text(
+                                text = if (tsStatus.state == "Connected") "Tailscale: Connected (Manage / Logout)" else "Tailscale: Login with QR / Browser",
+                                color = if (tsStatus.state == "Connected") SuccessGreen else PrimaryCyan
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Offline Mode Card

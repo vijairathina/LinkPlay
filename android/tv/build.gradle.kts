@@ -17,9 +17,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "network"
+    productFlavors {
+        create("standard") {
+            dimension = "network"
+        }
+        create("tailscale") {
+            dimension = "network"
+            applicationId = "com.tvfilehub.tv.tailscale"
+            versionNameSuffix = "-tailscale"
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -76,6 +92,14 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+
+    // Local BitTorrent Engine ONLY in standard flavor (excluded from lite tailscale APK)
+    "standardImplementation"("org.libtorrent4j:libtorrent4j:2.1.0-39")
+    "standardImplementation"("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
+    "standardImplementation"("org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39")
+
+    // Embedded Tailscale (tsnet) only in tailscale flavor
+    "tailscaleImplementation"(files("libs/tsbridge.aar"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

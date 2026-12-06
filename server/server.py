@@ -2570,33 +2570,101 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
 
         # 2.2. Direct App Installer (.apk / .wgt package downloads)
         elif norm_path in ('/api/packages',):
+            from datetime import datetime
+            import zipfile
+
             root_dir = os.path.dirname(BASE_DIR)
+
+            def _read_pkg_version(pkg_id, found_path, default_ver):
+                try:
+                    if pkg_id == 'android_tv':
+                        g = os.path.join(root_dir, 'android', 'tv', 'build.gradle.kts')
+                        if os.path.isfile(g):
+                            with open(g, 'r', encoding='utf-8', errors='ignore') as f:
+                                m = re.search(r'versionName\s*=\s*"([^"]+)"', f.read())
+                                if m:
+                                    return m.group(1)
+                    elif pkg_id == 'android_phone':
+                        g = os.path.join(root_dir, 'android', 'phone', 'build.gradle.kts')
+                        if os.path.isfile(g):
+                            with open(g, 'r', encoding='utf-8', errors='ignore') as f:
+                                m = re.search(r'versionName\s*=\s*"([^"]+)"', f.read())
+                                if m:
+                                    return m.group(1)
+                    elif pkg_id == 'samsung_tv':
+                        if found_path and os.path.isfile(found_path):
+                            with zipfile.ZipFile(found_path, 'r') as zf:
+                                if 'config.xml' in zf.namelist():
+                                    cfg = zf.read('config.xml').decode('utf-8', errors='ignore')
+                                    m = re.search(r'<widget[^>]*\bversion\s*=\s*"([^"]+)"', cfg)
+                                    if m:
+                                        return m.group(1)
+                        cfg_file = os.path.join(root_dir, 'app', 'config.xml')
+                        if os.path.isfile(cfg_file):
+                            with open(cfg_file, 'r', encoding='utf-8', errors='ignore') as f:
+                                m = re.search(r'<widget[^>]*\bversion\s*=\s*"([^"]+)"', f.read())
+                                if m:
+                                    return m.group(1)
+                except Exception:
+                    pass
+                return default_ver
+
             pkg_defs = [
                 {
                     'id': 'android_tv',
                     'name': 'Android TV',
+                    'version': '1.1.6',
                     'subtitle': 'Google TV / Android TV Box / RPi4',
                     'filename': 'LinkPlay-AndroidTV.apk',
                     'downloadUrl': '/LinkPlayTV.apk',
                     'candidates': [
+                        os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'standard', 'debug', 'tv-standard-debug.apk'),
                         os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'debug', 'tv-debug.apk'),
                         os.path.join(PUBLIC_DIR, 'LinkPlayTV.apk'),
                     ],
                 },
                 {
+                    'id': 'android_tv_tailscale',
+                    'name': 'Android TV (Tailscale)',
+                    'version': '1.1.6-tailscale',
+                    'subtitle': 'Built-in Tailscale VPN • Remote Access',
+                    'filename': 'LinkPlay-AndroidTV-Tailscale.apk',
+                    'downloadUrl': '/LinkPlayTV-Tailscale.apk',
+                    'candidates': [
+                        os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'tailscale', 'release', 'tv-tailscale-release.apk'),
+                        os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'tailscale', 'debug', 'tv-tailscale-debug.apk'),
+                        os.path.join(PUBLIC_DIR, 'LinkPlayTV-Tailscale.apk'),
+                    ],
+                },
+                {
                     'id': 'android_phone',
                     'name': 'Android Phone',
+                    'version': '1.1.6',
                     'subtitle': 'Mobile App + Companion Sender',
                     'filename': 'LinkPlay-Phone.apk',
                     'downloadUrl': '/LinkPlay.apk',
                     'candidates': [
                         os.path.join(PUBLIC_DIR, 'LinkPlay.apk'),
+                        os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'standard', 'debug', 'phone-standard-debug.apk'),
                         os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'debug', 'phone-debug.apk'),
+                    ],
+                },
+                {
+                    'id': 'android_phone_tailscale',
+                    'name': 'Android Phone (Tailscale)',
+                    'version': '1.1.6-tailscale',
+                    'subtitle': 'Built-in Tailscale VPN • Remote Access',
+                    'filename': 'LinkPlay-Phone-Tailscale.apk',
+                    'downloadUrl': '/LinkPlay-Tailscale.apk',
+                    'candidates': [
+                        os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'tailscale', 'release', 'phone-tailscale-release.apk'),
+                        os.path.join(PUBLIC_DIR, 'LinkPlay-Tailscale.apk'),
                     ],
                 },
                 {
                     'id': 'samsung_tv',
                     'name': 'Samsung TV',
+                    'version': '1.1.9',
                     'subtitle': 'Tizen OS Package (.wgt)',
                     'filename': 'LinkPlay-SamsungTV.wgt',
                     'downloadUrl': '/TVFileHub.wgt',
@@ -2610,15 +2678,21 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
             for p in pkg_defs:
                 found = next((c for c in p['candidates'] if os.path.exists(c) and os.path.isfile(c)), None)
                 sz = os.path.getsize(found) if found else 0
+                mtime = os.path.getmtime(found) if found else 0
+                version = _read_pkg_version(p['id'], found, p['version'])
+                modified_fmt = datetime.fromtimestamp(mtime).strftime('%d %b %Y, %I:%M %p') if mtime > 0 else ''
                 pkgs.append({
                     'id': p['id'],
                     'name': p['name'],
+                    'version': version,
                     'subtitle': p['subtitle'],
                     'filename': p['filename'],
                     'downloadUrl': p['downloadUrl'],
                     'available': bool(found),
                     'sizeBytes': sz,
                     'sizeFormatted': f"{sz / (1024 * 1024):.1f} MB" if sz > 0 else "Unavailable",
+                    'modifiedTimestamp': int(mtime * 1000) if mtime > 0 else 0,
+                    'modifiedFormatted': modified_fmt,
                 })
             payload = json.dumps({'packages': pkgs}).encode('utf-8')
             self.send_response(200)
@@ -2646,8 +2720,24 @@ class FileHubRequestHandler(BaseHTTPRequestHandler):
                 ])
                 mime_type = 'application/octet-stream'
                 out_override = 'LinkPlay-SamsungTV.wgt'
+            elif 'tailscale' in lower_name and ('phone' in lower_name or lower_name == 'linkplay-tailscale.apk'):
+                cands.extend([
+                    os.path.join(root_dir, 'android', 'phone', 'build', 'outputs', 'apk', 'tailscale', 'release', 'phone-tailscale-release.apk'),
+                    os.path.join(PUBLIC_DIR, 'LinkPlay-Tailscale.apk'),
+                ])
+                mime_type = 'application/vnd.android.package-archive'
+                out_override = 'LinkPlay-Phone-Tailscale.apk'
+            elif 'tailscale' in lower_name:
+                cands.extend([
+                    os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'tailscale', 'release', 'tv-tailscale-release.apk'),
+                    os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'tailscale', 'debug', 'tv-tailscale-debug.apk'),
+                    os.path.join(PUBLIC_DIR, 'LinkPlayTV-Tailscale.apk'),
+                ])
+                mime_type = 'application/vnd.android.package-archive'
+                out_override = 'LinkPlay-AndroidTV-Tailscale.apk'
             elif 'tv' in lower_name and 'tvfilehub' not in lower_name:
                 cands.extend([
+                    os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'standard', 'debug', 'tv-standard-debug.apk'),
                     os.path.join(root_dir, 'android', 'tv', 'build', 'outputs', 'apk', 'debug', 'tv-debug.apk'),
                     os.path.join(PUBLIC_DIR, 'LinkPlayTV.apk'),
                 ])
