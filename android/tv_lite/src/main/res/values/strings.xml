@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">LinkPlay Lite</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_player">Video Player</string>
+</resources>

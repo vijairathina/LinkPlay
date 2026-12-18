@@ -31,3 +31,7 @@
 # Keep Media3 / ExoPlayer
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
+
+# Keep libtorrent4j SWIG JNI classes and callbacks
+-keep class org.libtorrent4j.** { *; }
+-dontwarn org.libtorrent4j.**

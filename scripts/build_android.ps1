@@ -52,6 +52,9 @@ switch ($Target.ToLower()) {
     "tv-tailscale" {
         & $gradleCmd @extraArgs ":tv:assembleTailscale$BuildType"
     }
+    "tv_lite" {
+        & $gradleCmd @extraArgs ":tv_lite:assemble$BuildType"
+    }
     "auto" {
         & $gradleCmd @extraArgs ":auto:assemble$BuildType"
     }

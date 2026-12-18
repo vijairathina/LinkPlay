@@ -52,6 +52,17 @@ window.VideoPlayer = (function() {
         return clean;
     }
 
+    function normalizeTitleKey(raw) {
+        if (!raw) return '';
+        return cleanTorrentTitle(String(raw))
+            .replace(/\.(mp4|mkv|avi|mov|webm|ts)$/i, '')
+            .replace(/\[.*?\]/g, '')
+            .replace(/\(.*?\)/g, (m) => (/^\(\d{4}\)$/.test(m) ? m : ''))
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    }
+
     function estimateTorrentMediaSize(rawName, fallbackBytes) {
         if (rawName) {
             const match = rawName.match(/(\d+(?:\.\d+)?)\s*(GB|MB)/i);
@@ -206,7 +217,15 @@ window.VideoPlayer = (function() {
 
     function registerTorrentDownload(rawName, totalBytes, streamUrl) {
         let clean = cleanTorrentTitle(rawName);
-        let existing = activeDownloads.find(d => d.name === rawName || d.cleanTitle === clean);
+        const normKey = normalizeTitleKey(rawName);
+        if (normKey && rpiDownloadingItems.some(it => normalizeTitleKey(it.clean_title || it.name) === normKey)) {
+            return;
+        }
+        let existing = activeDownloads.find(d =>
+            d.name === rawName ||
+            d.cleanTitle === clean ||
+            (normKey && normKey.length > 2 && normalizeTitleKey(d.cleanTitle || d.name) === normKey)
+        );
         
         const mediaBytes = (totalBytes && totalBytes > 50 * 1024 * 1024) ? totalBytes : estimateTorrentMediaBytes(rawName, 0);
         const mediaSizeStr = estimateTorrentMediaSize(rawName, mediaBytes);
@@ -301,6 +320,9 @@ window.VideoPlayer = (function() {
                 } catch (e) {}
 
                 applyServerDownloadsData(data);
+                if (window.HomeLauncher && window.HomeLauncher.applyServerData) {
+                    window.HomeLauncher.applyServerData(data);
+                }
             })
             .catch(err => {
                 console.warn('[VideoPlayer] fetchRPiDownloads error:', err);
@@ -375,7 +397,7 @@ window.VideoPlayer = (function() {
                         <button class="action-btn-play focusable" id="play-movie-${mId}" tabindex="0" style="
                             background: linear-gradient(135deg, #10b981 0%, #00f2fe 100%);
                             color: #000;
-                            border: none;
+                            border: 3px solid transparent;
                             border-radius: 8px;
                             padding: 6px 18px;
                             font-size: 18px;
@@ -448,10 +470,35 @@ window.VideoPlayer = (function() {
         const listEl = document.getElementById('player-downloads-list') || document.getElementById('amnis-downloads-list');
         if (!listEl) return;
 
-        // Merge any local activeDownloads not yet indexed in RPi items
+        // Merge any local activeDownloads not yet indexed in RPi items (deduped by normalized title)
         const allItems = [...(items || [])];
+        let pruned = false;
+        activeDownloads = activeDownloads.filter(localItem => {
+            const lName = (localItem.name || '').toLowerCase();
+            const lNorm = normalizeTitleKey(localItem.cleanTitle || localItem.name);
+            const inServerDl = allItems.some(it =>
+                (it.name || '').toLowerCase() === lName ||
+                (lNorm && lNorm.length > 2 && normalizeTitleKey(it.clean_title || it.name) === lNorm)
+            );
+            const inServerAvail = rpiAvailableMovies.some(m =>
+                (m.name || '').toLowerCase() === lName ||
+                (lNorm && lNorm.length > 2 && normalizeTitleKey(m.clean_title || m.name) === lNorm)
+            );
+            if (inServerDl || inServerAvail) {
+                pruned = true;
+                return false;
+            }
+            return true;
+        });
+        if (pruned) saveDownloads();
+
         activeDownloads.forEach(localItem => {
-            const exists = allItems.some(it => (it.name || '').toLowerCase() === (localItem.name || '').toLowerCase());
+            const lName = (localItem.name || '').toLowerCase();
+            const lNorm = normalizeTitleKey(localItem.cleanTitle || localItem.name);
+            const exists = allItems.some(it =>
+                (it.name || '').toLowerCase() === lName ||
+                (lNorm && lNorm.length > 2 && normalizeTitleKey(it.clean_title || it.name) === lNorm)
+            );
             if (!exists && localItem.progress < 100) {
                 allItems.unshift({
                     id: localItem.id,
@@ -523,7 +570,7 @@ window.VideoPlayer = (function() {
                         <button class="action-btn-play focusable" id="player-play-${itemId}" tabindex="0" style="
                             background: linear-gradient(135deg, #7b2cbf 0%, #00f2fe 100%);
                             color: #fff;
-                            border: none;
+                            border: 3px solid transparent;
                             border-radius: 8px;
                             padding: 6px 16px;
                             font-size: 17px;

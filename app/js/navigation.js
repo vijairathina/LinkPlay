@@ -206,10 +206,14 @@ window.Navigation = (function() {
         }
         if (currentFocusedElement && currentFocusedElement !== element) {
             currentFocusedElement.classList.remove('focused');
+            const prevCard = currentFocusedElement.closest('.amnis-download-card, .player-download-card');
+            if (prevCard) prevCard.classList.remove('card-focused');
             currentFocusedElement.blur();
         }
         currentFocusedElement = element;
         currentFocusedElement.classList.add('focused');
+        const nextCard = currentFocusedElement.closest('.amnis-download-card, .player-download-card');
+        if (nextCard) nextCard.classList.add('card-focused');
         currentFocusedElement.focus();
 
         // If a navigation tab is focused, always scroll the underlying active view to the top
@@ -318,7 +322,10 @@ window.Navigation = (function() {
                     }
 
                     if (currentFocusedElement.id === 'tab-home') {
-                        const target = document.getElementById('hero-btn-play') || document.querySelector('#continue-watching-carousel .media-poster-card.focusable') || document.getElementById('home-tile-player');
+                        const target = document.getElementById('hero-btn-play') ||
+                                       document.querySelector('#continue-watching-carousel .media-poster-card.focusable') ||
+                                       document.querySelector('#recent-media-carousel .media-poster-card.focusable') ||
+                                       document.getElementById('home-tile-player');
                         if (target) { setFocus(target); return; }
                     } else if (currentFocusedElement.id === 'tab-player') {
                         const target = document.querySelector('.player-subtab.active') || document.getElementById('subtab-available');
@@ -349,16 +356,17 @@ window.Navigation = (function() {
                 const pri = document.getElementById('hero-btn-play');
                 if (pri) { setFocus(pri); return; }
             } else if (direction === 'down') {
-                // Navigate DOWN to Continue Watching Carousel directly below hero
-                const carouselCard = document.querySelector('#continue-watching-carousel .media-poster-card.focusable') ||
-                                     document.querySelector('#continue-watching-carousel .carousel-card.focusable');
-                if (carouselCard) { setFocus(carouselCard); return; }
+                // Navigate DOWN to Continue Watching Carousel, else Recent Media Carousel, else Quick Launch
+                const continueCard = Array.from(document.querySelectorAll('#continue-watching-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                if (continueCard) { setFocus(continueCard); return; }
+                const recentCard = Array.from(document.querySelectorAll('#recent-media-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                if (recentCard) { setFocus(recentCard); return; }
                 const tile = document.getElementById('home-tile-player');
                 if (tile) { setFocus(tile); return; }
             }
         }
 
-        // 3. HOME VIEW: Continue Watching & Recent Media Carousel (Directly below Hero)
+        // 3. HOME VIEW: Continue Watching & Recent Media Carousels (Two separate rows below Hero)
         if (currentFocusedElement.classList.contains('media-poster-card') || currentFocusedElement.classList.contains('carousel-card')) {
             const carousel = currentFocusedElement.closest('.media-carousel-container');
             if (carousel) {
@@ -371,9 +379,17 @@ window.Navigation = (function() {
                     setFocus(cards[cIdx + 1]);
                     return;
                 } else if (direction === 'up') {
+                    if (carousel.id === 'recent-media-carousel') {
+                        const continueCard = Array.from(document.querySelectorAll('#continue-watching-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                        if (continueCard) { setFocus(continueCard); return; }
+                    }
                     const heroBtn = document.getElementById('hero-btn-play') || document.getElementById('tab-home');
                     if (heroBtn) { setFocus(heroBtn); return; }
                 } else if (direction === 'down') {
+                    if (carousel.id === 'continue-watching-carousel') {
+                        const recentCard = Array.from(document.querySelectorAll('#recent-media-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                        if (recentCard) { setFocus(recentCard); return; }
+                    }
                     // Navigate DOWN to Quick Launch tiles
                     const tile = document.getElementById('home-tile-player') || document.querySelector('.home-tile.focusable');
                     if (tile) { setFocus(tile); return; }
@@ -396,11 +412,13 @@ window.Navigation = (function() {
                     setFocus(tiles[tIdx + 1]);
                     return;
                 } else if (direction === 'up') {
-                    // Navigate UP to Continue Watching Carousel
-                    const carouselCard = document.querySelector('#continue-watching-carousel .media-poster-card.focusable') ||
-                                         document.querySelector('#continue-watching-carousel .carousel-card.focusable') ||
-                                         document.getElementById('hero-btn-play');
-                    if (carouselCard) { setFocus(carouselCard); return; }
+                    // Navigate UP to Recent Media Carousel, else Continue Watching Carousel, else Hero
+                    const recentCard = Array.from(document.querySelectorAll('#recent-media-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                    if (recentCard) { setFocus(recentCard); return; }
+                    const continueCard = Array.from(document.querySelectorAll('#continue-watching-carousel .media-poster-card.focusable')).find(isCandidateVisible);
+                    if (continueCard) { setFocus(continueCard); return; }
+                    const heroBtn = document.getElementById('hero-btn-play');
+                    if (heroBtn) { setFocus(heroBtn); return; }
                 } else if (direction === 'down') {
                     // Navigate DOWN to Dashboard Widgets
                     const widget = document.getElementById('widget-storage') || document.querySelector('.dashboard-widget.focusable');
@@ -804,7 +822,19 @@ window.Navigation = (function() {
                 case KEY_CODES.ENTER:
                     e.preventDefault();
                     if (currentFocusedElement) {
-                        currentFocusedElement.click();
+                        if (currentFocusedElement.id === 'home-tile-player') {
+                        if (window.App && window.App.switchView) window.App.switchView('player', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-receiver') {
+                        if (window.App && window.App.switchView) window.App.switchView('receiver', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-filemanager') {
+                        if (window.App && window.App.switchView) window.App.switchView('filemanager', true);
+                        return;
+                    }
+                    currentFocusedElement.click();
                     }
                     return;
             }
@@ -847,6 +877,18 @@ window.Navigation = (function() {
                             window.App.scrollActiveViewToTop();
                         }
                         setFocus(currentFocusedElement);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-player') {
+                        if (window.App && window.App.switchView) window.App.switchView('player', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-receiver') {
+                        if (window.App && window.App.switchView) window.App.switchView('receiver', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-filemanager') {
+                        if (window.App && window.App.switchView) window.App.switchView('filemanager', true);
                         return;
                     }
                     currentFocusedElement.click();
@@ -1036,6 +1078,18 @@ window.Navigation = (function() {
                     return true;
                 case KEY_CODES.ENTER:
                     e.preventDefault();
+                    if (currentFocusedElement.id === 'home-tile-player') {
+                        if (window.App && window.App.switchView) window.App.switchView('player', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-receiver') {
+                        if (window.App && window.App.switchView) window.App.switchView('receiver', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-filemanager') {
+                        if (window.App && window.App.switchView) window.App.switchView('filemanager', true);
+                        return;
+                    }
                     currentFocusedElement.click();
                     return true;
             }
@@ -1062,6 +1116,18 @@ window.Navigation = (function() {
                     return true;
                 case KEY_CODES.ENTER:
                     e.preventDefault();
+                    if (currentFocusedElement.id === 'home-tile-player') {
+                        if (window.App && window.App.switchView) window.App.switchView('player', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-receiver') {
+                        if (window.App && window.App.switchView) window.App.switchView('receiver', true);
+                        return;
+                    }
+                    if (currentFocusedElement.id === 'home-tile-filemanager') {
+                        if (window.App && window.App.switchView) window.App.switchView('filemanager', true);
+                        return;
+                    }
                     currentFocusedElement.click();
                     return true;
             }

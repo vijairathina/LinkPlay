@@ -84,36 +84,53 @@ window.Player = (function() {
     }
 
     function saveResumePosition(force) {
-        if (!videoResumeKey || currentTimeSec < 5) return;
+        if (!videoResumeKey) return;
+        if (!force && currentTimeSec < 3) return;
+        if (force && currentTimeSec < 1) return;
         const now = Date.now();
         if (!force && (now - lastResumeSaveTime < 4000)) return;
         lastResumeSaveTime = now;
 
         try {
             const map = getResumePoints();
-            if (durationSec > 30 && (durationSec - currentTimeSec) < 15) {
+            const isFinished = durationSec > 30 && (durationSec - currentTimeSec) < 15;
+            if (isFinished) {
                 delete map[videoResumeKey];
             } else {
                 map[videoResumeKey] = {
                     time: currentTimeSec,
                     duration: durationSec,
                     streamUrl: currentMediaUrl,
+                    isUsb: typeof currentMediaUrl === 'string' && currentMediaUrl.startsWith('file://'),
                     updatedAt: now
                 };
             }
             localStorage.setItem('tvhub_resume_points', JSON.stringify(map));
 
             // Also keep tvhub_last_played progress updated
-            const lpRaw = localStorage.getItem('tvhub_last_played');
-            if (lpRaw) {
-                const lp = JSON.parse(lpRaw);
-                if (lp && (lp.name === currentTitle || lp.streamUrl === currentMediaUrl)) {
-                    lp.time = currentTimeSec;
-                    lp.duration = durationSec;
-                    lp.updatedAt = now;
-                    localStorage.setItem('tvhub_last_played', JSON.stringify(lp));
-                }
+            let lp = null;
+            try {
+                const lpRaw = localStorage.getItem('tvhub_last_played');
+                if (lpRaw) lp = JSON.parse(lpRaw);
+            } catch (e) {}
+
+            if (!lp || typeof lp !== 'object') {
+                lp = {
+                    name: currentTitle,
+                    title: currentTitle,
+                    streamUrl: currentMediaUrl,
+                    subtitleUrl: currentSubtitleUrl || '',
+                    isUsb: typeof currentMediaUrl === 'string' && currentMediaUrl.startsWith('file://'),
+                    playedAt: now
+                };
             }
+            lp.name = lp.name || currentTitle;
+            lp.title = lp.title || currentTitle;
+            lp.streamUrl = currentMediaUrl || lp.streamUrl;
+            lp.time = isFinished ? 0 : currentTimeSec;
+            lp.duration = durationSec;
+            lp.updatedAt = now;
+            localStorage.setItem('tvhub_last_played', JSON.stringify(lp));
         } catch (e) {}
     }
 
@@ -337,16 +354,21 @@ window.Player = (function() {
         currentTitle = title || 'Video Stream';
         currentSubtitleUrl = subtitleUrl || '';
         videoResumeKey = (title || mediaUrl).trim();
+        lastResumeSaveTime = 0;
         isPlayerOpen = true;
 
         // Save last played movie
         try {
+            const now = Date.now();
             const lp = {
                 name: currentTitle,
                 title: currentTitle,
                 streamUrl: mediaUrl,
                 subtitleUrl: subtitleUrl || '',
-                playedAt: Date.now()
+                isUsb: typeof mediaUrl === 'string' && mediaUrl.startsWith('file://'),
+                time: (options && !options.restartFromBeginning && options.resumeTime) ? options.resumeTime : 0,
+                playedAt: now,
+                updatedAt: now
             };
             localStorage.setItem('tvhub_last_played', JSON.stringify(lp));
         } catch (e) {}
@@ -369,8 +391,8 @@ window.Player = (function() {
             pendingResumeTime = 0;
         } else {
             const savedTime = getSavedResumePosition(videoResumeKey);
-            const fallbackResume = (options && options.resumeTime && options.resumeTime > 8) ? options.resumeTime : 0;
-            pendingResumeTime = (savedTime > 8) ? savedTime : fallbackResume;
+            const fallbackResume = (options && options.resumeTime && options.resumeTime > 3) ? options.resumeTime : 0;
+            pendingResumeTime = (savedTime > 3) ? savedTime : fallbackResume;
         }
 
         // Ensure both documentElement and body are 100% transparent so AVPlay hardware video plane is visible!
@@ -1104,6 +1126,11 @@ window.Player = (function() {
         }
         lastFocusedElementBeforePlayer = null;
         lastFocusedIdBeforePlayer = null;
+
+        // Refresh Home Launcher so Banner Continue Watch and Continue Watching row reflect latest local progress
+        if (window.HomeLauncher && window.HomeLauncher.refresh) {
+            window.HomeLauncher.refresh();
+        }
     }
 
     function updateTimeline() {

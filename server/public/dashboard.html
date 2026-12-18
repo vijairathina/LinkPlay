@@ -1806,6 +1806,7 @@
 
         // Video Player State
         let currentMovieObj = null;
+        let currentMediaFileName = '';
         let currentAudioTracks = [];
         let currentAudioIndex = 0;
         let currentStartOffset = 0;
@@ -1908,6 +1909,13 @@
                     movieName = decodeURIComponent(movieName.split('/files/')[1].split('?')[0]);
                 }
             }
+            if (movieObj && Array.isArray(movieObj.episodes) && movieObj.episodes.length > 0 && typeof urlOrName === 'string' && urlOrName.includes(':8889')) {
+                const matchedEp = movieObj.episodes.find(ep => ep.streamUrl === urlOrName) || movieObj.episodes[0];
+                if (matchedEp && matchedEp.name) {
+                    movieName = matchedEp.name;
+                }
+            }
+            currentMediaFileName = movieName;
             const cleanTitle = (movieObj ? (movieObj.clean_title || movieObj.name) : title) || movieName;
             videoTitle.textContent = cleanTitle;
 
@@ -2034,7 +2042,7 @@
         }
 
         function switchAudioLanguage(newIndex) {
-            const movieName = currentMovieObj ? currentMovieObj.name : (activeVideoUrl.includes('file=') ? decodeURIComponent(activeVideoUrl.split('file=')[1].split('&')[0]) : '');
+            const movieName = currentMediaFileName || (currentMovieObj ? currentMovieObj.name : '') || (activeVideoUrl.includes('file=') ? decodeURIComponent(activeVideoUrl.split('file=')[1].split('&')[0]) : '');
             if (!movieName) return;
 
             const curSec = Math.floor((videoElement.currentTime || 0) + currentStartOffset);

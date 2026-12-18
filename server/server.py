@@ -135,6 +135,32 @@ def find_media_file(filename_or_query):
             if target_lower in f.lower() or f.lower() in target_lower:
                 return os.path.join(root, f)
 
+    # 6. Directory / token match in DOWNLOADS_DIR (e.g. multi-episode torrent bundle name -> first video inside)
+    video_exts = ('.mkv', '.mp4', '.avi', '.mov', '.webm', '.ts')
+    stem = re.sub(r'\.(torrent|mkv|mp4|avi|mov|webm|ts)$', '', target_lower).strip()
+    stem = re.sub(r'^www\.[a-z0-9.\-_]+\s*-\s*', '', stem)
+    tokens = [t for t in re.split(r'[^a-z0-9]+', stem) if len(t) >= 3 and t not in ('true', 'web', 'webdl', 'hdrip', 'hevc', 'avc', 'aac', 'esub', '1080p', '720p', '480p')]
+    if tokens:
+        key_tokens = tokens[:3]
+        best_match = None
+        best_size = -1
+        for root, dirs, files in os.walk(DOWNLOADS_DIR):
+            for f in files:
+                if not f.lower().endswith(video_exts):
+                    continue
+                full_p = os.path.join(root, f)
+                rel_lower = os.path.relpath(full_p, DOWNLOADS_DIR).lower()
+                if all(tok in rel_lower for tok in key_tokens):
+                    try:
+                        sz = os.path.getsize(full_p)
+                    except Exception:
+                        sz = 0
+                    if sz > best_size:
+                        best_size = sz
+                        best_match = full_p
+        if best_match:
+            return best_match
+
     return None
 
 def find_torrent_file(filename_or_query):
@@ -861,7 +887,8 @@ def get_media_details(filename_or_path):
         "audio_tracks": tracks
     }
     try:
-        MEDIA_TRACKS_CACHE[cache_key] = info
+        if tracks or os.path.getsize(filepath) > 10 * 1024 * 1024:
+            MEDIA_TRACKS_CACHE[cache_key] = info
     except Exception:
         pass
     return info
@@ -2305,6 +2332,13 @@ class TorrentStreamManager:
 
                     is_p = bool(dl.get("is_paused", False))
                     p_val = dl.get("progress", 0)
+                    dl_probe_target = dl_name
+                    dl_eps = dl.get("episodes") or []
+                    dl_surl = dl.get("stream_url", "")
+                    if dl_eps:
+                        matched_ep = next((e for e in dl_eps if e.get("streamUrl") and e.get("streamUrl") == dl_surl), None)
+                        dl_probe_target = (matched_ep or dl_eps[0]).get("name") or dl_name
+                    dl_tracks = get_media_audio_tracks(dl_probe_target)
                     available_movies.append({
                         "id": dl.get("id", "dl-" + hashlib.md5(dl_name.encode()).hexdigest()[:8]),
                         "name": dl_name,
@@ -2318,7 +2352,7 @@ class TorrentStreamManager:
                         "duration_hms": "--:--:--",
                         "thumbnail_url": f"/api/thumbnail?file={urllib.parse.quote(dl_name)}",
                         "video_codec": "h264",
-                        "audio_tracks": [],
+                        "audio_tracks": dl_tracks,
                         "status": "Paused" if is_p else ("Downloading & Streaming" if dl.get("is_active_stream") else "Downloading"),
                         "progress": p_val,
                         "speed": dl.get("speed", "0 B/s"),

@@ -1059,12 +1059,13 @@ main.app-main {
     background: rgba(35, 25, 50, 0.95);
 }
 
-.amnis-download-card:focus, .amnis-download-card.focused {
+.amnis-download-card:focus, .amnis-download-card.focused,
+.amnis-download-card.card-focused, .player-download-card.card-focused {
     outline: none;
-    border-color: var(--border-focus);
-    box-shadow: var(--glow-focus);
-    transform: scale(1.02);
-    background: rgba(45, 30, 65, 0.98);
+    border-color: #00f2fe !important;
+    box-shadow: 0 0 0 2px rgba(0, 242, 254, 0.45), 0 0 28px rgba(0, 242, 254, 0.45) !important;
+    transform: scale(1.015);
+    background: rgba(45, 30, 68, 0.98) !important;
 }
 
 .amnis-download-top {
@@ -1129,10 +1130,11 @@ main.app-main {
 
 .action-btn-info:focus, .action-btn-info.focused {
     outline: none;
-    border-color: var(--border-focus);
-    box-shadow: var(--glow-focus);
-    background: var(--primary-cyan);
-    color: #000;
+    border: 3px solid #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.6), 0 0 22px rgba(0, 242, 254, 0.85) !important;
+    background: rgba(0, 242, 254, 0.35) !important;
+    color: #ffffff !important;
+    transform: scale(1.08);
 }
 
 /* ==========================================================================
@@ -1214,8 +1216,9 @@ body.media-playing-mode #app-container {
 
 .action-btn-play:focus, .action-btn-play.focused {
     outline: none;
-    box-shadow: 0 0 16px var(--primary-cyan) !important;
-    transform: scale(1.08);
+    border: 3px solid #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.7), 0 0 24px rgba(0, 242, 254, 0.95) !important;
+    transform: scale(1.1);
 }
 
 .action-btn-delete {
@@ -1234,10 +1237,10 @@ body.media-playing-mode #app-container {
 .action-btn-delete:focus,
 .action-btn-delete.focused {
     outline: none;
-    background: rgba(239, 68, 68, 0.85);
-    color: #ffffff;
-    border-color: #ef4444;
-    box-shadow: 0 0 16px rgba(239, 68, 68, 0.7) !important;
+    background: rgba(239, 68, 68, 0.92) !important;
+    color: #ffffff !important;
+    border: 3px solid #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.6), 0 0 22px rgba(239, 68, 68, 0.9) !important;
     transform: scale(1.08);
 }
 

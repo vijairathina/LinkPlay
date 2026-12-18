@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -378,6 +379,9 @@ class TvPlaybackActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     val seekBarFocusRequester = remember { FocusRequester() }
+                    val audioBtnFocusRequester = remember { FocusRequester() }
+                    val aspectBtnFocusRequester = remember { FocusRequester() }
+                    val playBtnFocusRequester = remember { FocusRequester() }
                     LaunchedEffect(osdShow) {
                         if (osdShow) {
                             runCatching { seekBarFocusRequester.requestFocus() }
@@ -423,6 +427,11 @@ class TvPlaybackActivity : ComponentActivity() {
                                 val audioTrackLabel = playbackState.selectedAudioTrack ?: if (audioTrackCount > 0) "Audio Track" else "Stereo"
                                 Surface(
                                     modifier = Modifier
+                                        .focusRequester(audioBtnFocusRequester)
+                                        .focusProperties {
+                                            right = aspectBtnFocusRequester
+                                            down = if (isWaitingForTorrentHead || playbackState.isBuffering) seekBarFocusRequester else playBtnFocusRequester
+                                        }
                                         .onFocusChanged { isAudioBtnFocused = it.isFocused }
                                         .clickable { isAudioDialogVisible.value = true },
                                     shape = RoundedCornerShape(10.dp),
@@ -444,7 +453,7 @@ class TvPlaybackActivity : ComponentActivity() {
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
-                                            text = "Audio",
+                                            text = if (audioTrackCount > 1) "Audio ($audioTrackCount)" else "Audio",
                                             color = Color.White,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -456,6 +465,11 @@ class TvPlaybackActivity : ComponentActivity() {
                                 var isAspectBtnFocused by remember { mutableStateOf(false) }
                                 Surface(
                                     modifier = Modifier
+                                        .focusRequester(aspectBtnFocusRequester)
+                                        .focusProperties {
+                                            left = audioBtnFocusRequester
+                                            down = if (isWaitingForTorrentHead || playbackState.isBuffering) seekBarFocusRequester else playBtnFocusRequester
+                                        }
                                         .onFocusChanged { isAspectBtnFocused = it.isFocused }
                                         .clickable {
                                             playbackManager.cycleAspectRatio()
@@ -559,6 +573,11 @@ class TvPlaybackActivity : ComponentActivity() {
                                         modifier = Modifier
                                             .size(82.dp)
                                             .scale(if (isPlayFocused) 1.10f else 1f)
+                                            .focusRequester(playBtnFocusRequester)
+                                            .focusProperties {
+                                                up = audioBtnFocusRequester
+                                                down = seekBarFocusRequester
+                                            }
                                             .onFocusChanged { isPlayFocused = it.isFocused }
                                             .clickable {
                                                 resetOsdVisibility()
@@ -616,6 +635,9 @@ class TvPlaybackActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(seekBarFocusRequester)
+                                .focusProperties {
+                                    up = if (isWaitingForTorrentHead || playbackState.isBuffering) audioBtnFocusRequester else playBtnFocusRequester
+                                }
                                 .onFocusChanged { isSeekBarFocused.value = it.isFocused }
                                 .clickable {
                                     resetOsdVisibility()
@@ -830,7 +852,12 @@ class TvPlaybackActivity : ComponentActivity() {
                 resetOsdVisibility()
                 true
             }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                isAudioDialogVisible.value = true
+                resetOsdVisibility()
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
                 resetOsdVisibility()
                 true
             }
